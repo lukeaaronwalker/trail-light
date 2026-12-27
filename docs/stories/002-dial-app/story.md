@@ -150,13 +150,12 @@ chosen at first. A choice applies at once on every screen and is kept when the a
 
 **AC-21 Time of day follows the sun.** Given Grand Canyon left open with the phone set to light, then
 the app is light at 17:44, dark at 17:48 and light again at 06:44. In Utqiagvik it is light at midnight on
-2026-06-21 and
-dark at noon on 2026-12-21. With no location it does what `System` does.
+2026-06-21 and dark at noon on 2026-12-21. With no
+location it does what `System` does.
 
 **AC-22 Readable.** In both appearances, on every screen: text is at least 14 px and has at least 7:1
 contrast with what is behind it; the hand, and the moonlight still to come (its outline, in light), have at
-least 3:1. A 1%
-moon's arc is still at least 5 px wide on the dial. At 390 × 844 Today and the planner fit without scrolling
+least 3:1. A 1% moon's arc is still at least 5 px wide on the dial. At 390 × 844 Today and the planner fit without scrolling
 (AC-1, AC-2 and AC-17); at 375 × 667 the dial and moon row do; at 320 wide nothing is cut off or scrolls sideways.
 
 ### Offline
@@ -242,8 +241,7 @@ Planner and settings hold no pending state: months are calculated on the tap.
 
 **Look.** `approved-look.png` is the look Luke approved; its numbers are from another place and an older
 moonlight definition. `today-light-and-dark.png` and `planner-settings-first-run.png` extend it. Where a
-picture and an AC differ, the AC wins.
-The planner adds the zone line under the night's title.
+picture and an AC differ, the AC wins. The planner adds the zone line under the night's title.
 
 | Name | Light | Dark |
 |---|---|---|
@@ -291,7 +289,7 @@ none of it. What they add is only arithmetic on its instants:
 2026-12-27.
 - **Luke: the Dial,** from three mockups: "Easier to read."
 - **Luke: appearance is dark, light, system or time of day,** in settings.
-- **Luke: "Always show the time zone being presented (include UTC offset)."**
+- **Luke: "Always show the time zone [being] presented (include UTC offset)."**
 - **Luke: other places, yes, "if it doesn't add too much to the build".** *Designer:* split into story 003. The
   dial, three screens, four appearances and the offline shell already fill one reviewable PR, and
   places adds a form, a saved list, a zone choice and a "here or there" state to each screen. Every
@@ -299,28 +297,24 @@ none of it. What they add is only arithmetic on its instants:
   use, as nothing is deployed yet.
 - **For 003, settled now: the zone of another place is a required choice, never a guess.** Tested against
   the full boundary data (geo-tz), the small library `@photostructure/tz-lookup` (CC0, 73 KB, 29 KB compressed)
-  gave the wrong offset for 132 of 4,503 random points in and around the contiguous US. Checked by name, it
-  was an hour
-  off for Guadalupe Mountains and for Idaho's River of No Return: remote land near borders, where people
-  backpack. A list would still be needed to correct it.
-  So: a list, common US zones first, nothing preselected, and a refusal when the zone is over 4 hours from
-  what the longitude implies, which also
-  catches a missing minus sign. Coordinates accept a pasted `43.115, -109.640`.
+  gave the wrong offset for 132 of 4,503 random points in and around the contiguous US. In Idaho's River of
+  No Return wilderness (45.4, -114.7) it was an hour off: the misses are remote land near borders, where
+  people backpack, and a list would still be needed to correct them. So: a list, common US zones first,
+  nothing preselected, and a refusal when the zone is over 4 hours from what the longitude implies, which
+  also catches a missing minus sign. Coordinates accept a pasted `43.115, -109.640`.
 
 Designer:
 - **Time of day is the default,** because it gives the approved mockups as they were shown: light by day,
-  dark at night.
-  It turns at sunset and sunrise.
-- **The dial counts elapsed hours from midnight,** not clock positions, so arcs are true lengths on 23 and 25
-  hour days.
+  dark at night. It turns at sunset and sunrise.
+- **The dial counts elapsed hours from midnight,** not clock positions, so arcs are true lengths on days of 23
+  and 25 hours.
 - **The moonlight arc starts at dusk,** where the mockup drew it from moonrise in daylight. It now draws the
   number beside it.
 - **The sliver of daylight left is outlined in light mode:** yellow on the pale background is only 1.5:1, too
   faint in sun. 13 px text became 14.
 - **The first request for location waits for a tap,** because a refusal is hard to undo on an iPhone.
 - **After install the app still asks its own server for a new version** when it opens with a signal. Without
-  that it could
-  never be fixed. The request carries nothing about Luke.
+  that it could never be fixed. The request carries nothing about Luke.
 - **Settings shows the version and whether the app is ready offline,** so Luke can check before leaving signal.
 - **Phase name added to the moon row:** Luke's first request asked for the phase.
 
