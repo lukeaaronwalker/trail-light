@@ -14,7 +14,7 @@ export function locationScreen(state: LocationState, standalone: boolean): strin
   const body = {
     first: 'Trail Light works out sun and moon times from your location. It stays on this phone.',
     finding: 'This can take 30 seconds.',
-    denied: "Turn it on in the iPhone's Settings, under Privacy & Security, Location Services. Then try again.",
+    denied: "Open the iPhone's Settings, then Privacy & Security, then Location Services, and turn it on. In the list there, allow Trail Light or, if it isn't listed, Safari Websites. Then try again.",
     unavailable: sky,
     timeout: sky,
   }[state];

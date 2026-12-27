@@ -93,12 +93,15 @@ function text(radius: number, angle: number, words: string, look: string): strin
   return `<text class="${look}" x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}">${words}</text>`;
 }
 
+/** How wide the moonlight arc is, in the 350 box: 6 keeps a thin moon 5 px wide on a narrow phone. */
+export const moonWidth = (illuminated: number): number => 6 + 8 * illuminated;
+
 export function dial(
   timeZone: string, night: Night, sun: { isUp: boolean; until: Date | null }, now: number, zone: Zone,
 ): string {
   const angle = dialAngle(timeZone, night);
   const ring = (arc: Arc, look: string, width = 28) => stroke(175, 124, width, arc, look);
-  const moonWidth = 5 + 9 * night.phase.illuminated;
+  const width = moonWidth(night.phase.illuminated);
   const left = daylightLeft(timeZone, night, sun, now);
   const moons = moonArcs(timeZone, night, now);
   const { horizon } = night.sun;
@@ -110,11 +113,11 @@ export function dial(
 
   parts.push('<circle class="guide" cx="175" cy="175" r="97" fill="none" stroke-width="1"/>');
   for (const moon of moons) {
-    if (moon.passed) parts.push(stroke(175, 97, moonWidth, moon, 'moon-passed'));
+    if (moon.passed) parts.push(stroke(175, 97, width, moon, 'moon-passed'));
     else {
       parts.push(
-        stroke(175, 97, moonWidth + 3, grown(moon, 0.9), 'moon-edge'),
-        stroke(175, 97, moonWidth, moon, 'moon'),
+        stroke(175, 97, width + 3, grown(moon, 0.9), 'moon-edge'),
+        stroke(175, 97, width, moon, 'moon'),
       );
     }
   }
@@ -126,7 +129,7 @@ export function dial(
   }
 
   const [x1, y1] = point(86, angle(now));
-  const [x2, y2] = point(147, angle(now));
+  const [x2, y2] = point(138, angle(now)); // its round end reaches 140, the ring's edge
   const hand = `d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}"`;
   parts.push(`<path class="hand-edge" ${hand} stroke-width="9"/>`);
   parts.push(`<path class="hand" ${hand} stroke-width="4" stroke-linecap="round"/>`);

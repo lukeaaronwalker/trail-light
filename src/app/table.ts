@@ -1,35 +1,43 @@
-// The evening-and-morning table of sun times, shared by Today and the planner.
+// The evening-and-morning table of sun times, shared by Today and the planner, and the one home of
+// what each of the four levels is called.
 
-import type { Crossings, Night } from '../sky';
+import type { Night } from '../sky';
 
 export interface Cell { time: string; note?: string }
-export interface Row { name: string; sub?: string; dot: string; cells: Cell[] | string } // a string spans both
 
-const DOTS = ['left', 'civil', 'nautical', 'astro'];
-
-export function sunRows({ sun }: Night): { crossed: Crossings; dot: string }[] {
-  return [sun.horizon, sun.civil, sun.nautical, sun.astronomical].map((crossed, i) => ({ crossed, dot: DOTS[i]! }));
-}
-
-// Per level: never goes below it, never comes above it.
-const PHRASES = [
-  ['Sun stays up', 'Sun stays down'],
-  ['Light all night', 'No first light'],
-  ['Horizon stays visible', 'Horizon stays gone'],
-  ['Never fully dark', 'Fully dark throughout'],
+export const LEVELS = [
+  {
+    level: 'horizon', dot: 'left', name: 'Sunset / sunrise', sub: '', dawn: 'Sunrise',
+    staysAbove: 'Sun stays up', staysBelow: 'Sun stays down',
+  },
+  {
+    level: 'civil', dot: 'civil', name: 'Last / first light', sub: 'civil', dawn: 'First light',
+    staysAbove: 'Light all night', staysBelow: 'No first light',
+  },
+  {
+    level: 'nautical', dot: 'nautical', name: 'Horizon gone / back', sub: 'nautical', dawn: 'Horizon back',
+    staysAbove: 'Horizon stays visible', staysBelow: 'Horizon stays gone',
+  },
+  {
+    level: 'astronomical', dot: 'astro', name: 'Full dark starts / ends', sub: 'astronomical', dawn: 'Full dark ends',
+    staysAbove: 'Never fully dark', staysBelow: 'Fully dark throughout',
+  },
 ] as const;
-
-export const phrases = (level: number, state: 'staysAbove' | 'staysBelow'): string =>
-  PHRASES[level]![state === 'staysAbove' ? 0 : 1];
 
 const cellHtml = ({ time, note }: Cell) => `<td><b>${time}</b>${note ? `<small>${note}</small>` : ''}</td>`;
 
-export function timesTable(headings: [string, string], rows: Row[]): string {
-  const body = rows.map(({ name, sub, dot, cells }) => {
-    const times = typeof cells === 'string'
-      ? `<td colspan="2"><b>${cells}</b></td>`
-      : cells.map(cellHtml).join('');
-    return `<tr><th scope="row"><i class="dot ${dot}"></i><span>${name}${sub ? ` <small>${sub}</small>` : ''}</span></th>${times}</tr>`;
+/** `cell` words one time, which belongs to the evening's date or the morning's. */
+export function sunTable(
+  night: Night, headings: [string, string], dates: [string, string], cell: (at: Date, date: string) => Cell,
+): string {
+  const either = (at: Date | undefined, date: string) => cellHtml(at ? cell(at, date) : { time: 'none' });
+  const body = LEVELS.map((row) => {
+    const crossed = night.sun[row.level];
+    const times = crossed.state === 'crosses'
+      ? either(crossed.sets[0], dates[0]) + either(crossed.rises.at(-1), dates[1])
+      : `<td colspan="2"><b>${row[crossed.state]}</b></td>`;
+    const sub = row.sub && ` <small>${row.sub}</small>`;
+    return `<tr><th scope="row"><i class="dot ${row.dot}"></i><span>${row.name}${sub}</span></th>${times}</tr>`;
   });
   return `<table><thead><tr><td></td><th scope="col">${headings[0]}</th><th scope="col">${headings[1]}</th></tr></thead>`
     + `<tbody>${body.join('')}</tbody></table>`;

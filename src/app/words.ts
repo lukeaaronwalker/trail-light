@@ -125,10 +125,12 @@ export function moonHeading(night: Night, now: number, timeZone: string, zone: Z
     + `for ${lengthText(shownMinute(stretch.end) - shownMinute(stretch.start))}`;
 }
 
-/** When the moon is up within the night's window. */
+/** When the moon is up within the night's window: the stretches that reach the dark, if any do. */
 export function moonUpText(night: Night, timeZone: string, zone: Zone): string {
   const time = (at: Date) => timeText(at, timeZone, zone);
-  const stretches = above(night.moon, night).map(({ start, end }) => {
+  const up = above(night.moon, night);
+  const reachingDark = up.filter((u) => night.dark.some((d) => u.start < d.end && u.end > d.start));
+  const stretches = (reachingDark.length ? reachingDark : up).map(({ start, end }) => {
     const rose = start.getTime() > night.start.getTime();
     const set = end.getTime() < night.end.getTime();
     if (rose && set) return `${time(start)} to ${time(end)}`;
@@ -136,4 +138,19 @@ export function moonUpText(night: Night, timeZone: string, zone: Zone): string {
     return rose ? `from ${time(start)}` : 'all night';
   });
   return stretches.length ? `Up ${stretches.join(', then ')}` : "Doesn't rise tonight";
+}
+
+const DAY_MINUTES = 24 * 60;
+
+/** The age of a fix, and whether it is too old to pass for where the phone is now. */
+export function ageText(fixedAt: Date, now: number): { text: string; old: boolean } {
+  const minutes = Math.floor((now - fixedAt.getTime()) / MINUTE);
+  // A fix from the future means the clock or the fix is wrong, so its age is anyone's guess.
+  if (fixedAt.getTime() - now > 10 * MINUTE) return { text: 'Old GPS fix, age unknown', old: true };
+  const age = minutes < 10 ? 'just now'
+    : minutes < 60 ? `${minutes}m ago`
+      : minutes < 2 * DAY_MINUTES ? `${Math.floor(minutes / 60)}h ago`
+        : `${Math.floor(minutes / DAY_MINUTES)}d ago`;
+  const old = minutes >= DAY_MINUTES;
+  return { text: old ? `Old GPS fix, ${age}` : `GPS fix ${age}`, old };
 }

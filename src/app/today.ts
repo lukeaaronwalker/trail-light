@@ -2,14 +2,14 @@
 // The frame is built once; `todayParts` is what a new minute or a new fix replaces.
 
 import { civilDate, addDays } from '../civilTime';
-import type { Fix } from '../location';
+import type { Fix, Located } from '../location';
 import { skyNow, type Crossings, type Night, type SkyNow } from '../sky';
 import { dial, moonDisk } from './dial';
 import { pin, slidersButton } from './icons';
-import { phrases, sunRows, timesTable, type Cell } from './table';
+import { LEVELS, sunTable } from './table';
 import {
-  clockMinute, countdownText, degreesText, moonHeading, moonUpText, phaseText, shownMinute, timeText,
-  weekday, zoneFor, type Zone,
+  ageText, clockMinute, countdownText, degreesText, moonHeading, moonUpText, phaseText, shownMinute,
+  timeText, weekday, zoneFor, type Zone,
 } from './words';
 
 export type FixNote = 'finding' | 'off' | 'nofix' | 'unsaved' | null;
@@ -29,21 +29,34 @@ export function todayFrame(): string {
 </div>`;
 }
 
-export function ageText(fixedAt: Date, now: number): string {
-  const minutes = Math.floor((now - fixedAt.getTime()) / 60_000);
-  if (minutes < 10) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)}h ago`;
-  return `${Math.floor(minutes / (24 * 60))}d ago`;
+/** The place to show once a request has answered, and what its line then adds. */
+export function afterRequest(current: Fix | null, found: Located): { fix: Fix | null; note: FixNote } {
+  if (found.state === 'current') return { fix: found.fix, note: found.saved ? null : 'unsaved' };
+  // A failure never takes a place off the screen, even for a newer saved one.
+  return {
+    fix: current ?? (found.state === 'saved' ? found.fix : null),
+    note: found.reason === 'denied' ? 'off' : 'nofix',
+  };
+}
+
+interface Fact { html: string; look?: string }
+
+/** Facts that a narrow line may part, though none is parted within unless it is too long alone. */
+export const factsHtml = (facts: Fact[]): string => facts.map(({ html, look }, i) =>
+  `<span class="fact${look ? ` ${look}` : ''}">${html}</span>${i < facts.length - 1 ? ' ·' : ''}`).join(' ');
+
+/** The zone, where there is one to name, and how old the fix is. */
+export function fixFacts(fix: Fix, now: number, zone: Zone | null): Fact[] {
+  const age = ageText(fix.fixedAt, now);
+  return [
+    ...(zone ? [{ html: `<strong>${zone.label}</strong>` }] : []),
+    { html: age.text, look: age.old ? 'old' : '' },
+  ];
 }
 
 function location(fix: Fix, now: number, zone: Zone | null, note: FixNote): string {
-  const facts = [
-    zone && `<strong>${zone.label}</strong>`,
-    `GPS fix ${ageText(fix.fixedAt, now)}`,
-    note && NOTES[note],
-  ].filter(Boolean);
-  return `${pin}<span><span>${degreesText(fix.latitude, fix.longitude)}</span> <span class="facts">${facts.join(' · ')}</span></span>`;
+  const facts = [...fixFacts(fix, now, zone), ...(note ? [{ html: NOTES[note] }] : [])];
+  return `${pin}<span><span>${degreesText(fix.latitude, fix.longitude)}</span> <span class="facts">${factsHtml(facts)}</span></span>`;
 }
 
 /** What the middle of the dial says. */
@@ -53,8 +66,12 @@ export function center(sky: SkyNow, now: number, timeZone: string, zone: Zone): 
     return [isUp ? 'Sun is up' : 'Sun is down', isUp ? 'No sunset' : 'No sunrise', 'in the next 48 hours'];
   }
   const left = countdownText(until, now) ?? 'under 1m';
-  const at = timeText(until, timeZone, zone);
-  return isUp ? ['Daylight left', left, `Sunset ${at}`] : ['Sunrise in', left, at];
+  // A day or more off, the clock time alone would read as the next one.
+  const far = shownMinute(until) - clockMinute(now) >= 24 * 3_600_000;
+  const at = timeText(until, timeZone, zone, far ? civilDate(timeZone, now) : undefined);
+  if (!isUp) return ['Sunrise in', left, at];
+  // With a zone's name to carry there is no room for "Sunset", which the heading implies.
+  return ['Daylight left', left, zone.suffix(until.getTime()) ? at : `Sunset ${at}`];
 }
 
 /** After dark, with no dusk left and a dawn ahead, what is coming is a list; otherwise the table. */
@@ -67,13 +84,12 @@ export function showsList(sky: SkyNow, now: number): boolean {
     && levels.some((level) => ahead(level, 'rises'));
 }
 
+/** What the list can hold: the moon both ways, and each level's dawn, deepest first. */
 const EVENTS = [
-  { crossed: (n: Night) => n.moon, way: 'rises', name: 'Moon rises', level: '', dot: 'moon' },
-  { crossed: (n: Night) => n.moon, way: 'sets', name: 'Moon sets', level: '', dot: 'moon' },
-  { crossed: (n: Night) => n.sun.astronomical, way: 'rises', name: 'Dark ends', level: 'astronomical', dot: 'astro' },
-  { crossed: (n: Night) => n.sun.nautical, way: 'rises', name: 'Horizon back', level: 'nautical', dot: 'nautical' },
-  { crossed: (n: Night) => n.sun.civil, way: 'rises', name: 'First light', level: 'civil', dot: 'civil' },
-  { crossed: (n: Night) => n.sun.horizon, way: 'rises', name: 'Sunrise', level: '', dot: 'left' },
+  { crossed: (n: Night) => n.moon, way: 'rises', name: 'Moon rises', sub: '', dot: 'moon' },
+  { crossed: (n: Night) => n.moon, way: 'sets', name: 'Moon sets', sub: '', dot: 'moon' },
+  ...[...LEVELS].reverse().map(({ level, dawn, sub, dot }) => (
+    { crossed: (n: Night) => n.sun[level], way: 'rises' as const, name: dawn, sub, dot })),
 ] as const;
 
 function list(night: Night, now: number, timeZone: string, zone: Zone): string {
@@ -86,7 +102,7 @@ function list(night: Night, now: number, timeZone: string, zone: Zone): string {
       const left = countdownText(at, now);
       if (left === null) return [];
       const date = civilDate(timeZone, shownMinute(at)) === night.date ? night.date : morning;
-      const sub = event.level && ` <small>${event.level}</small>`;
+      const sub = event.sub && ` <small>${event.sub}</small>`;
       return [{
         at: at.getTime(),
         html: `<li${event.name === 'Sunrise' ? ' class="sunrise"' : ''}><i class="dot ${event.dot}"></i><span class="name">${event.name}${sub}</span> <b>${timeText(at, timeZone, zone, date)}</b> <span class="in">${left}</span></li>`,
@@ -100,28 +116,10 @@ function table(night: Night, now: number, timeZone: string, zone: Zone): string 
   const evening = night.date;
   const morning = addDays(evening, 1);
   const head = civilDate(timeZone, now) === evening ? 'This evening' : `${weekday(evening)} evening`;
-  const cell = (at: Date | undefined, date: string): Cell => {
-    if (!at) return { time: 'none' };
+  return sunTable(night, [head, `${weekday(morning)} morning`], [evening, morning], (at, date) => {
     const left = countdownText(at, now);
     return { time: timeText(at, timeZone, zone, date), note: left === null ? 'passed' : `in ${left}` };
-  };
-  const names = [
-    ['Sunset / sunrise', ''],
-    ['Last / first light', 'civil'],
-    ['Horizon gone / back', 'nautical'],
-    ['Full dark starts / ends', 'astronomical'],
-  ] as const;
-  return timesTable(
-    [head, `${weekday(morning)} morning`],
-    sunRows(night).map((row, i) => ({
-      name: names[i]![0],
-      sub: names[i]![1],
-      dot: row.dot,
-      cells: row.crossed.state === 'crosses'
-        ? [cell(row.crossed.sets[0], evening), cell(row.crossed.rises.at(-1), morning)]
-        : phrases(i, row.crossed.state),
-    })),
-  );
+  });
 }
 
 /** The changing parts of Today, or null when the clock is outside the years the sky covers. */
@@ -137,10 +135,12 @@ export function todayParts(fix: Fix, now: number, note: FixNote): Record<string,
   const { timeZone } = fix;
   const zone = zoneFor(timeZone, night);
   const [above, big, below] = center(sky, now, timeZone, zone);
+  const none = big.startsWith('No ');
+  const size = none ? 'words' : /\d\dh/.test(big) ? 'long' : '';
   return {
     location: location(fix, now, zone, note),
     dial: dial(timeZone, night, sky.sun, now, zone)
-      + `<div class="center"><span>${above}</span> <strong${big.startsWith('No ') ? ' class="words"' : ''}>${big}</strong> <span>${below}</span></div>`,
+      + `<div class="center"><span>${above}</span> <strong class="${size}">${big}</strong> <span${none ? ' class="span-of"' : ''}>${below}</span></div>`,
     moon: `<div class="moon-row">${moonDisk(night, fix.latitude)}<div><h2>${moonHeading(night, now, timeZone, zone)}</h2>`
       + `<p>${phaseText(night)}</p><p>${moonUpText(night, timeZone, zone)}</p></div></div>`,
     times: showsList(sky, now) ? list(night, now, timeZone, zone) : table(night, now, timeZone, zone),

@@ -3,11 +3,13 @@
 import { describe, expect, test } from 'vitest';
 import { themeFor } from '../../src/app/appearance';
 import { daylightLeft, dialAngle, moonArcs, ringLayers } from '../../src/app/dial';
-import { dayLabel, moveMonth } from '../../src/app/planner';
-import { ageText, center, showsList, todayParts } from '../../src/app/today';
-import { countdownText, lengthText, moonHeading, moonUpText, zoneFor } from '../../src/app/words';
+import { dayLabel, moveMonth, plannerParts } from '../../src/app/planner';
+import { afterRequest, center, showsList, todayParts } from '../../src/app/today';
+import { ageText, countdownText, lengthText, moonHeading, moonUpText, zoneFor } from '../../src/app/words';
 import type { Fix } from '../../src/location';
 import { skyDay, skyNow, type Place } from '../../src/sky';
+import { fetchVersion } from '../../src/fetchVersion';
+import { moonWidth } from '../../src/app/dial';
 
 const place = (latitude: number, longitude: number, timeZone: string): Place => ({ latitude, longitude, timeZone });
 const canyon = place(36.1, -112.1, 'America/Phoenix');
@@ -28,10 +30,12 @@ describe('lengths and countdowns', () => {
     expect(countdownText(sunset, ms('2026-10-20T17:46:30-07:00'))).toBe('under 1m');
     expect(countdownText(sunset, ms('2026-10-20T17:47:00-07:00'))).toBeNull();
   });
-  test('a fix ages in minutes, hours and then days', () => {
+  test('a fix ages in minutes, hours and then days, and is called old from a day', () => {
     const fixed = new Date('2026-10-20T00:00:00Z');
-    expect([9, 25, 15 * 60, 47 * 60, 72 * 60].map((m) => ageText(fixed, fixed.getTime() + m * 60_000)))
-      .toEqual(['just now', '25m ago', '15h ago', '47h ago', '3d ago']);
+    expect([9, 25, 15 * 60, 28 * 60, 72 * 60, -10, -11].map((m) => ageText(fixed, fixed.getTime() + m * 60_000).text))
+      .toEqual(['GPS fix just now', 'GPS fix 25m ago', 'GPS fix 15h ago', 'Old GPS fix, 28h ago',
+        'Old GPS fix, 3d ago', 'GPS fix just now', 'Old GPS fix, age unknown']);
+    expect([23 * 60 + 59, 24 * 60].map((m) => ageText(fixed, fixed.getTime() + m * 60_000).old)).toEqual([false, true]);
   });
 });
 
@@ -95,11 +99,61 @@ describe('the moon row', () => {
   });
 });
 
+describe('a request for a fix', () => {
+  const saved: Fix = { ...canyon, accuracyM: 5, fixedAt: new Date(0) };
+  const here: Fix = { ...yosemite, accuracyM: 5, fixedAt: new Date(1) };
+  test('that fails keeps the place on screen, even if it was never saved', () => {
+    expect(afterRequest(here, { state: 'saved', fix: saved, reason: 'timeout' })).toEqual({ fix: here, note: 'nofix' });
+  });
+  test('that fails shows the saved place when none is on screen', () => {
+    expect(afterRequest(null, { state: 'saved', fix: saved, reason: 'denied' })).toEqual({ fix: saved, note: 'off' });
+  });
+});
+
+describe('a new version', () => {
+  const page = '<meta name="version" content="abc">';
+  const answer = (bodies: Record<string, [string, string]>) => async (request: string) => {
+    const [body, type] = bodies[request]!;
+    return new Response(body, { headers: { 'content-type': type } });
+  };
+  const good: Record<string, [string, string]> = { './': [page, 'text/html'], 'a.js': ['1', 'text/javascript'] };
+
+  test('is taken whole, with the page last', async () => {
+    const got = await fetchVersion(['./', 'a.js'], 'abc', answer(good));
+    expect(got.map(([file]) => file)).toEqual(['a.js', './']);
+  });
+  test('is refused when the page is another version’s, or a file came back as a page', async () => {
+    await expect(fetchVersion(['./', 'a.js'], 'def', answer(good))).rejects.toThrow('./');
+    await expect(fetchVersion(['./', 'a.js'], 'abc', answer({ ...good, 'a.js': [page, 'text/html; charset=utf-8'] })))
+      .rejects.toThrow('a.js');
+  });
+  test('is refused when a file is missing', async () => {
+    await expect(fetchVersion(['a.js'], 'abc', async () => new Response('', { status: 404 }))).rejects.toThrow('a.js');
+  });
+});
+
 describe('Today', () => {
   test('lists what is ahead only once no dusk is left and a dawn is', () => {
     const listAt = (iso: string) => showsList(sky(canyon, iso), ms(iso));
     expect(['2026-10-20T17:00:00-07:00', '2026-10-20T17:50:00-07:00', '2026-10-20T21:30:00-07:00'].map(listAt))
       .toEqual([false, false, true]);
+  });
+  const middle = (at: Place, iso: string) => {
+    const found = sky(at, iso);
+    return center(found, ms(iso), at.timeZone, zoneFor(at.timeZone, found.night));
+  };
+  test('drops the word Sunset on the night the clocks change', () => {
+    expect(middle(yosemite, '2026-10-31T17:00:00-07:00')).toEqual(['Daylight left', '1h 1m', '6:01 PM PDT']);
+  });
+  test('adds the weekday to a time 24 hours off or more', () => {
+    expect(middle(utqiagvik, '2026-08-01T00:00:00-08:00')[2]).toMatch(/^Sunset 2:0\d AM Sun$/);
+  });
+  test('names the moon’s stretches that overlap the dark, not those in daylight', () => {
+    const { night } = skyDay(canyon, '2026-11-01');
+    expect(moonUpText(night, canyon.timeZone, zoneFor(canyon.timeZone, night))).toMatch(/^Up from 12:\d\d AM$/);
+  });
+  test('draws the thinnest moon 6 units wide and the fullest 14', () => {
+    expect([moonWidth(0), moonWidth(1)]).toEqual([6, 14]);
   });
   test('says there is no sunrise in polar night', () => {
     const now = '2026-12-21T12:00:00-09:00';
@@ -119,6 +173,17 @@ describe('the planner', () => {
     expect(moveMonth('2027-03-15', -1)).toBe('2027-02-15');
     expect(moveMonth('1951-01-10', -1)).toBeNull();
     expect(moveMonth('2099-12-10', 1)).toBeNull();
+  });
+  const fix: Fix = { ...canyon, accuracyM: 5, fixedAt: new Date('2026-10-20T17:00:00-07:00') };
+  const now = ms('2026-10-20T17:00:00-07:00');
+  test('keeps the month as drawn when another of its days is chosen', () => {
+    expect(plannerParts(fix, '2026-10-25', now).grid).toBe(plannerParts(fix, '2026-10-20', now).grid);
+  });
+  test('names the place, the fix’s age, the moon’s times and Today’s rows', () => {
+    const { night } = plannerParts(fix, '2026-10-20', now);
+    const text = night!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    for (const words of ['At your location, 36.100° N, 112.100° W', 'GPS fix just now', 'Up 2:55 PM to 1:53 AM',
+      'Without moon', 'Full dark starts / ends astronomical']) expect(text).toContain(words);
   });
   test('labels a day with its moonlight', () => {
     expect(dayLabel(skyDay(canyon, '2026-10-20').night)).toMatch(/^Tue, Oct 20\. 7h 4\dm of moonlight, 7\d% lit$/);

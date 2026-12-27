@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "tsc && vitest run tests/unit",
-    "test:acceptance": "vitest run tests/acceptance && playwright test --pass-with-no-tests"
+    "test:acceptance": "vitest run tests/acceptance && playwright test"
   },
   "dependencies": {
     "@openwaters/almanac": "0.16.0"

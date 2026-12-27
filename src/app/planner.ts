@@ -3,13 +3,13 @@
 
 import { addDays, assertDate, civilDate, LAST_DATE } from '../civilTime';
 import type { Fix } from '../location';
-import { skyDay, skyDays, skyNow, type CivilDate, type Night, type SkyDay } from '../sky';
+import { skyDays, skyNow, type CivilDate, type Night, type SkyDay } from '../sky';
 import { moonDisk, smallDial } from './dial';
-import { chevron } from './icons';
-import { phrases, sunRows, timesTable, type Cell } from './table';
-import { OUT_OF_RANGE } from './today';
+import { chevron, downArrow } from './icons';
+import { sunTable } from './table';
+import { factsHtml, fixFacts, OUT_OF_RANGE } from './today';
 import {
-  dateText, lengthText, percentLit, timeText, totalMs, weekday, zoneFor, type Zone,
+  dateText, degreesText, lengthText, moonUpText, percentLit, timeText, totalMs, weekday, zoneFor,
 } from './words';
 
 export function isPlannable(date: string): boolean {
@@ -50,6 +50,15 @@ export function plannerFrame(): string {
 </div>`;
 }
 
+/** With the clock outside the years the sky covers there is no month to show or choose. */
+export function wrongClockFrame(): string {
+  return `<div class="screen planner">
+<header><button type="button" class="back" data-action="today">${chevron(-1)}Today</button></header>
+<h1 class="unseen" tabindex="-1">Planner</h1>
+<p class="message">${OUT_OF_RANGE}</p>
+</div>`;
+}
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** '2026-10-20' in words for a day's button: 'Tue, Oct 20. 7h 41m of moonlight, 74% lit' */
@@ -59,61 +68,61 @@ export function dayLabel(night: Night): string {
   return `${day}. ${length === 'none' ? 'No' : `${length} of`} moonlight, ${percentLit(night)}`;
 }
 
-function grid(fix: Fix, days: SkyDay[], chosen: CivilDate, today: CivilDate): string {
+function grid(timeZone: string, days: SkyDay[]): string {
   const lead = new Date(days[0]!.date).getUTCDay();
   const cells = days.map(({ date, night }, i) => {
-    const marks = `aria-pressed="${date === chosen}"${date === today ? ' aria-current="date"' : ''}`;
     const column = i === 0 ? ` style="grid-column-start:${lead + 1}"` : '';
-    return `<button type="button" class="day" data-action="day" data-date="${date}" aria-label="${dayLabel(night)}" ${marks}${column}>`
-      + `${smallDial(fix.timeZone, night)}<span>${i + 1}</span></button>`;
+    return `<button type="button" class="day" data-action="day" data-date="${date}" aria-label="${dayLabel(night)}" aria-pressed="false"${column}>`
+      + `${smallDial(timeZone, night)}<span>${i + 1}</span></button>`;
   });
   return `<div class="weekdays" aria-hidden="true">${WEEKDAYS.map((d) => `<span>${d}</span>`).join('')}</div>`
-    + `<div class="days">${cells.join('')}</div>`
-    + '<p class="key">Outer ring: day and night. Inner arc: moon up at night, thicker when it is fuller.</p>';
+    + `<div class="days" style="--weeks:${Math.ceil((lead + days.length) / 7)}">${cells.join('')}</div>`
+    + '<p class="key">Outer ring: day and night. Inner arc: moonlight between last and first light, thicker when the moon is fuller.</p>';
 }
 
-function nightDetail(fix: Fix, { night, daylight }: SkyDay): string {
+/** Marks the chosen day and today on a month as drawn, so neither redraws it. */
+export function markDays(root: ParentNode, chosen: CivilDate, today: CivilDate): void {
+  for (const day of root.querySelectorAll<HTMLElement>('.day')) {
+    day.setAttribute('aria-pressed', String(day.dataset.date === chosen));
+    if (day.dataset.date === today) day.setAttribute('aria-current', 'date');
+    else day.removeAttribute('aria-current');
+  }
+}
+
+function nightDetail(fix: Fix, { night, daylight }: SkyDay, now: number): string {
   const { timeZone } = fix;
-  const zone: Zone = zoneFor(timeZone, night);
+  const zone = zoneFor(timeZone, night);
   const evening = night.date;
   const morning = addDays(evening, 1);
   const moonlit = totalMs(night.moonlit);
-  // Rounded before subtracting, so moonlight and moonless dark add up to the dark shown.
+  // Rounded before subtracting, so moonlight and the rest add up to the dark shown.
   const minutes = (ms: number) => Math.round(ms / 60_000) * 60_000;
-  const cell = (at: Date | undefined, date: string): Cell =>
-    ({ time: at ? timeText(at, timeZone, zone, date) : 'none' });
-  const names = ['Sunset / sunrise', 'Civil twilight', 'Nautical twilight', 'Astronomical'];
-  const rows = sunRows(night).map((row, i) => ({
-    name: names[i]!,
-    dot: row.dot,
-    cells: row.crossed.state === 'crosses'
-      ? [cell(row.crossed.sets[0], evening), cell(row.crossed.rises.at(-1), morning)]
-      : phrases(i, row.crossed.state),
-  }));
   const facts = [
     ['Moonlight', `${lengthText(moonlit)}, ${percentLit(night)}`],
-    ['Moonless dark', lengthText(minutes(totalMs(night.dark)) - minutes(moonlit))],
+    ['Moon', moonUpText(night, timeZone, zone)],
+    ['Without moon', lengthText(minutes(totalMs(night.dark)) - minutes(moonlit))],
     ['Daylight', lengthText(totalMs(daylight))],
   ];
   return `<h2>Night of ${dateText(evening, { weekday: 'short', month: 'short', day: 'numeric' })}</h2>`
-    + `<p class="zone">${zone.label}</p>`
+    + `<div class="where"><p><span class="fact">At your location,</span> <span class="fact">${degreesText(fix.latitude, fix.longitude)}</span></p>`
+    + `<p>${factsHtml(fixFacts(fix, now, zone))}</p></div>`
     + `<div class="facts-row">${moonDisk(night, fix.latitude)}<dl>${facts.map(([term, value]) => `<dt>${term}</dt> <dd>${value}</dd>`).join('')}</dl></div>`
-    + timesTable([`${weekday(evening)} evening`, `${weekday(morning)} morning`], rows);
+    + sunTable(night, [`${weekday(evening)} evening`, `${weekday(morning)} morning`], [evening, morning],
+      (at, date) => ({ time: timeText(at, timeZone, zone, date) }));
 }
 
-// A month is some thirty skies, so it is kept until the place, month or marks change.
-let drawn = { key: '', grid: '' };
+// A month is some thirty skies, so it is kept until the place or the month changes.
+let drawn = { key: '', days: [] as SkyDay[], grid: '' };
 
+/** `chosen` and the clock must both be within the years the sky covers. */
 export function plannerParts(fix: Fix, chosen: CivilDate, now: number): Record<string, string> {
-  const title = `<span>${dateText(chosen, { month: 'long', year: 'numeric' })}</span>`;
-  const today = todayAt(fix, now);
-  if (!today) return { title, grid: `<p class="message">${OUT_OF_RANGE}</p>`, night: '' };
-  const first = `${chosen.slice(0, 7)}-01`;
-  const key = JSON.stringify([fix.latitude, fix.longitude, fix.timeZone, chosen, today]);
+  const title = `<span>${dateText(chosen, { month: 'long', year: 'numeric' })}</span>${downArrow}`;
+  const month = chosen.slice(0, 7);
+  const key = JSON.stringify([fix.latitude, fix.longitude, fix.timeZone, month]);
   if (drawn.key !== key) {
-    const [year, month] = chosen.split('-').map(Number) as [number, number];
-    const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    drawn = { key, grid: grid(fix, skyDays(fix, first, count), chosen, today) };
+    const [year, number] = month.split('-').map(Number) as [number, number];
+    const days = skyDays(fix, `${month}-01`, new Date(Date.UTC(year, number, 0)).getUTCDate());
+    drawn = { key, days, grid: grid(fix.timeZone, days) };
   }
-  return { title, grid: drawn.grid, night: nightDetail(fix, skyDay(fix, chosen)) };
+  return { title, grid: drawn.grid, night: nightDetail(fix, drawn.days[Number(chosen.slice(8)) - 1]!, now) };
 }

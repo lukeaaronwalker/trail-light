@@ -6,10 +6,10 @@ import { asMode, themeFor, type Mode } from './appearance';
 import './app.css';
 import { locationScreen } from './locationScreen';
 import { registerOffline } from './offline';
-import { isPlannable, moveMonth, plannerFrame, plannerParts, todayAt } from './planner';
+import { isPlannable, markDays, moveMonth, plannerFrame, plannerParts, todayAt, wrongClockFrame } from './planner';
 import { offlineText, settingsScreen } from './settings';
 import { phoneStorage } from './storage';
-import { todayFrame, todayParts, type FixNote } from './today';
+import { afterRequest, todayFrame, todayParts, type FixNote } from './today';
 
 const APPEARANCE_KEY = 'trail-light.appearance';
 const RESUME_KEY = 'trail-light.resume';
@@ -60,25 +60,33 @@ function fill(next: Record<string, string>): void {
 
 function render(): void {
   applyTheme();
-  const frame = screen !== 'home' ? screen : fix ? 'today' : `locate ${finding ? 'finding' : failure ?? 'first'}`;
+  const today = screen === 'planner' && fix ? todayAt(fix, Date.now()) : null;
+  if (today) chosen ||= today;
+  const frame = screen !== 'home' ? (screen === 'planner' && !today ? 'planner wrong' : screen)
+    : fix ? 'today' : `locate ${finding ? 'finding' : failure ?? 'first'}`;
   const moved = frame !== shown;
   if (moved) {
     shown = frame;
     parts = {};
     if (screen === 'settings') app.innerHTML = settingsScreen(mode, offlineReady, version);
-    else if (screen === 'planner') app.innerHTML = plannerFrame();
+    else if (screen === 'planner') app.innerHTML = today ? plannerFrame() : wrongClockFrame();
     else if (fix) app.innerHTML = todayFrame();
     else app.innerHTML = locationScreen(finding ? 'finding' : failure ?? 'first', standalone);
   }
   if (screen === 'settings') fill({ offline: offlineText(offlineReady) });
-  else if (screen === 'planner' && fix) {
+  else if (screen === 'planner' && fix && today) {
     fill(plannerParts(fix, chosen, Date.now()));
+    markDays(app, chosen, today);
     const input = app.querySelector<HTMLInputElement>('input[type=date]')!;
     if (input !== document.activeElement) input.value = chosen;
     for (const arrow of app.querySelectorAll<HTMLButtonElement>('.arrow')) {
       arrow.disabled = !moveMonth(chosen, Number(arrow.dataset.by) as -1 | 1);
     }
-  } else if (fix) fill(todayParts(fix, Date.now(), note));
+  } else if (screen === 'home' && fix) fill(todayParts(fix, Date.now(), note));
+  focusHeading(moved);
+}
+
+function focusHeading(moved: boolean): void {
   if (moved) app.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
 }
 
@@ -86,6 +94,14 @@ function show(next: Screen): void {
   screen = next;
   window.scrollTo(0, 0);
   render();
+  if (next === 'settings') void checkOffline();
+}
+
+async function checkOffline(): Promise<void> {
+  const ready = await offline.isReady();
+  if (ready === offlineReady) return;
+  offlineReady = ready;
+  if (screen === 'settings') render();
 }
 
 async function findFix(): Promise<void> {
@@ -101,15 +117,9 @@ async function findFix(): Promise<void> {
   });
   if (request !== requests) return; // only the latest answer counts
   finding = false;
-  if (found.state === 'current') {
-    fix = found.fix;
-    note = found.saved ? null : 'unsaved';
-    void navigator.storage?.persist?.(); // ask not to be evicted
-  } else {
-    if (found.state === 'saved') fix = found.fix;
-    failure = found.reason;
-    note = found.reason === 'denied' ? 'off' : 'nofix';
-  }
+  ({ fix, note } = afterRequest(fix, found));
+  failure = found.state === 'current' ? null : found.reason;
+  if (found.state === 'current') void navigator.storage?.persist?.(); // ask not to be evicted
   render();
 }
 
@@ -128,8 +138,7 @@ app.addEventListener('click', (event) => {
   else if (action === 'settings') show('settings');
   else if (action === 'today') show('home');
   else if (action === 'planner' && fix) {
-    chosen = todayAt(fix, Date.now()) ?? new Date().toISOString().slice(0, 10);
-    if (!isPlannable(chosen)) chosen = '2000-01-01'; // never shown: the planner says the clock is wrong
+    chosen = ''; // today, once the planner knows it
     show('planner');
   } else if (action === 'month') {
     chosen = moveMonth(chosen, Number(by) as -1 | 1) ?? chosen;
@@ -161,6 +170,7 @@ function tick(): void {
   window.clearTimeout(timer);
   timer = window.setTimeout(() => {
     render();
+    void checkOffline();
     tick();
   }, 60_000 - (Date.now() % 60_000) + 20);
 }
@@ -173,10 +183,11 @@ function resume(): void {
     location.reload();
     return;
   }
-  offline.checkForUpdate();
+  offline.check();
+  void checkOffline();
   render();
   tick();
-  if (fix || failure) void findFix();
+  if (fix || failure || finding) void findFix();
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -187,10 +198,7 @@ window.addEventListener('pageshow', (event) => {
 });
 systemDark.addEventListener('change', applyTheme);
 
-const offline = registerOffline(() => {
-  offlineReady = true;
-  if (screen === 'settings') render();
-});
+const offline = registerOffline(version, () => void checkOffline());
 
 try {
   const kept = JSON.parse(sessionStorage.getItem(RESUME_KEY) ?? 'null');
@@ -204,4 +212,5 @@ try {
 
 render();
 tick();
+void checkOffline();
 if (fix) void findFix();

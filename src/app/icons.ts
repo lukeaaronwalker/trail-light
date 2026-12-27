@@ -7,3 +7,5 @@ export const chevron = (way: -1 | 1): string =>
 
 export const slidersButton = '<button type="button" class="settings-button" data-action="settings" aria-label="Settings">'
   + '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7H13M19 7H21M3 17H5M11 17H21"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>';
+
+export const downArrow = '<svg class="down" aria-hidden="true" viewBox="0 0 12 12"><path d="M2.5 4.5L6 8L9.5 4.5"/></svg>';
