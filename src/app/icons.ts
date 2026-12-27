@@ -9,6 +9,8 @@ export const sliders = '<svg class="sliders" aria-hidden="true" viewBox="0 0 24 
 
 export const target = '<svg class="target" aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="5.5"/><circle cx="10" cy="10" r="1.5"/><path d="M10 1.5V4.5M10 15.5V18.5M1.5 10H4.5M15.5 10H18.5"/></svg>';
 
+export const question = '<svg class="question" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9.700A3 3 0 1 1 13.200 12.400C12.300 12.900 12 13.300 12 14.300M12 17.300V17.400"/></svg>';
+
 export const downArrow = '<svg class="down" aria-hidden="true" viewBox="0 0 12 12"><path d="M2.5 4.5L6 8L9.5 4.5"/></svg>';
 
 export const pencil = '<svg class="pencil" aria-hidden="true" viewBox="0 0 16 16"><path d="M2.5 13.500L3.500 10L11 2.500L13.500 5L6 12.500ZM9.500 4L12 6.500"/></svg>';

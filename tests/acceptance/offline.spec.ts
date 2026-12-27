@@ -9,7 +9,7 @@ import { extname, join, relative, resolve } from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import {
   AC1, answer, backToToday, chooseZone, coordinatesField, enterPlace, expect, findMe, fixAt, focusChoice, handChoice,
-  locationLine, openPhone, openPlanner, screenText, settingsButton, shows, test, totalAsks, updateGps, visible, yosemite,
+  day, helpButton, locationLine, openPhone, openPlanner, screenText, settingsButton, shows, test, totalAsks, updateGps, visible, yosemite,
   zoneList, type Phone,
 } from './app';
 
@@ -642,6 +642,20 @@ async function waitingVersion(browser: Browser, phone: Partial<Phone>, before: (
   await newVersionIn(site, page);
   return { site, page, context };
 }
+
+test('004: a version that arrives while Help is open reopens the planner as it was', async ({ browser }) => { // 004 Experience
+  const { site, page, context } = await waitingVersion(browser, {}, async (p) => {
+    await openPlanner(p);
+    await day(p, 'Oct 25').click();
+    await helpButton(p).click();
+  });
+  await visible(page, false);
+  await visible(page, true).catch(() => {});
+  await expect.poll(() => page.evaluate(() => (window as any).__release).catch(() => null), { timeout: 8000 }).toBe('b');
+  await shows(page, 'Sun, Oct 25', 'Morning Evening Daylight');
+  await context.close();
+  await site.stop();
+});
 
 test('003 AC-12: a waiting version does not reload an open form', async ({ browser }) => { // 003 AC-12
   const { site, page, context } = await waitingVersion(browser, {}, async (p) => {

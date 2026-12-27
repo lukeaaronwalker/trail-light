@@ -1,7 +1,7 @@
 // Story 002, what Today says: AC-1 to AC-6, the zone label (AC-9 to AC-11) and a moving "now" (AC-12).
 import {
   AC1, answer, asks, chooseInPicker, day, denied, everest, expect, fairbanks, fiordland, fixAt,
-  grandCanyon, kotzebue, lacks, openPlanner, arrow, pickADate, row, screenText, setGps, shows, test, timedOut,
+  grandCanyon, kotzebue, lacks, openPlanner, arrow, plannerButton, row, screenText, setGps, shows, test, timedOut,
   unavailable, utqiagvik, visible, yosemite, backToToday, coordinatesField, locationLine, updateGps, type Spot,
 } from './app';
 
@@ -90,8 +90,8 @@ test('AC-6: a time on another date says which day', async ({ open }) => { // AC-
   await shows(page, 'Daylight left', '26m', 'Sunset 12:46 AM');
   await openPlanner(page);
   await day(page, 'Jun 20').click();
-  await shows(page, 'Night of Sat, Jun 20');
-  await row(page, 'Sat evening Sun morning', '12:46 AM Sun 2:59 AM');
+  await shows(page, 'Sat, Jun 20');
+  await row(page, 'Sunrise / sunset 2:58 AM 12:46 AM Sun 21h 48m');
 });
 
 test('AC-6: a countdown of a day or more says which day it ends', async ({ open }) => { // AC-6
@@ -122,7 +122,7 @@ test('AC-9: the label follows the date shown, not today', async ({ open }) => { 
   await shows(page, 'PDT, UTC−7');
   await openPlanner(page);
   await chooseInPicker(page, '2026-12-15');
-  await shows(page, 'Night of Tue, Dec 15', 'PST, UTC−8');
+  await shows(page, 'Tue, Dec 15', 'PST, UTC−8');
   await lacks(page, 'PDT');
   await backToToday(page).click();
   await shows(page, 'PDT, UTC−7');
@@ -132,10 +132,12 @@ test('AC-10: on the night the clocks change, each time carries its own zone', as
   const page = await open({ spot: yosemite, at: '2026-10-31T17:00:00-07:00' });
   await shows(page, 'PDT, UTC−7, then PST, UTC−8', '6:01 PM PDT', '6:28 PM PDT', '5:57 AM PST', '6:24 AM PST');
   await openPlanner(page);
-  await shows(page, 'Night of Sat, Oct 31', 'PDT, UTC−7, then PST, UTC−8', '6:01 PM PDT', '6:28 PM PDT',
-    '5:57 AM PST', '6:24 AM PST');
+  await shows(page, 'Sat, Oct 31', 'PDT, UTC−7, then PST, UTC−8', '6:01 PM PDT', '6:28 PM PDT');
+  // The change comes before this morning, so the day's two times are in one zone, and say which.
   await chooseInPicker(page, '2026-11-01');
-  await shows(page, 'Night of Sun, Nov 1', 'PST, UTC−8');
+  await shows(page, 'Sun, Nov 1', '5:57 AM PST', '6:24 AM PST');
+  await chooseInPicker(page, '2026-11-02');
+  await shows(page, 'Mon, Nov 2', 'PST, UTC−8');
   await lacks(page, 'PDT', ', then PST');
 });
 
@@ -213,14 +215,14 @@ test('003: returning to the app asks nothing and keeps the planner and its chose
   await page.clock.setSystemTime(new Date('2026-10-22T09:00:00-07:00'));
   await visible(page, true);
   await page.clock.runFor(900);
-  await shows(page, 'Night of Sun, Oct 25', '36.100° N');
+  await shows(page, 'Sun, Oct 25', '36.100° N');
   expect(await asks(page)).toBe(1);
 });
 
 test('a phone clock outside 1951 to 2099 says so', async ({ open }) => {
   const page = await open({ at: '2100-03-01T12:00:00Z' });
   await shows(page, "Can't work out the sky for this date. Check the phone's clock.");
-  await pickADate(page).click();
+  await plannerButton(page).click();
   await shows(page, "Can't work out the sky for this date. Check the phone's clock.");
   await expect(backToToday(page)).toBeVisible();
   await expect(arrow(page, 'previous')).toBeHidden();

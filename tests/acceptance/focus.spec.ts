@@ -97,13 +97,13 @@ for (const [at, text] of [
 test('003 AC-17: the ring, moon, hand, table, planner and appearance ignore the focus', async ({ open }) => { // 003 AC-17
   const page = await open({ at: AC1 });
   const seen = async () => {
-    await shows(page, 'Pick a date');
+    await shows(page, 'Update GPS');
     const d = await dial(page);
     const angles = Array.from({ length: 48 }, (_, i) => i * 7.5 + 3);
     const paint = await d.colors([...angles.map((a) => [a, 124] as [number, number]),
       ...angles.map((a) => [a, 97] as [number, number]), [hours(17), 135], [2, 160]]);
     const text = await screenText(page);
-    const table = text.slice(text.indexOf('of moonlight tonight'), text.indexOf('flat horizon'));
+    const table = text.slice(text.indexOf('of moonlight tonight'));
     await openPlanner(page);
     const planner = await screenText(page);
     await backToToday(page).click();

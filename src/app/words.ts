@@ -109,14 +109,23 @@ const PHASES: Record<PhaseName, string> = {
 export const percentLit = ({ phase }: Night): string => `${Math.round(phase.illuminated * 100)}% lit`;
 export const phaseText = (night: Night): string => `${PHASES[night.phase.name]}, ${percentLit(night)}`;
 
+/** '7h 41m of moonlight' or 'No moonlight', which a few seconds of it also is. */
+export function moonlightText(night: Night): string {
+  const length = lengthText(totalMs(night.moonlit));
+  return length === 'none' ? 'No moonlight' : `${length} of moonlight`;
+}
+
+/** A night's whole moonlight. `when` names the night in a sentence. */
+export function moonTotal(night: Night, when: string): string {
+  return night.dark.length ? `${moonlightText(night)} ${when}` : `It doesn't get dark ${when}`;
+}
+
 /** How much moonlight is in question right now. */
 export function moonHeading(night: Night, now: number, timeZone: string, zone: Zone): string {
   const [dusk] = night.dark;
-  if (!dusk) return "It doesn't get dark tonight";
-  if (night.moonlit.length === 0) return 'No moonlight tonight';
   const minute = clockMinute(now);
-  if (minute < shownMinute(dusk.start)) return `${lengthText(totalMs(night.moonlit))} of moonlight tonight`;
-  const stretch = night.moonlit.find((i) => shownMinute(i.end) > minute);
+  if (!dusk || !night.moonlit.length || minute < shownMinute(dusk.start)) return moonTotal(night, 'tonight');
+  const stretch = night.moonlit.find((i) => shownMinute(i.end) > Math.max(minute, shownMinute(i.start)));
   if (!stretch) return 'No more moonlight tonight';
   if (shownMinute(stretch.start) <= minute) {
     return `Moonlight for ${lengthText(shownMinute(stretch.end) - minute)} more`;
@@ -125,9 +134,12 @@ export function moonHeading(night: Night, now: number, timeZone: string, zone: Z
     + `for ${lengthText(shownMinute(stretch.end) - shownMinute(stretch.start))}`;
 }
 
-/** When the moon is up within the night's window: the stretches that reach the dark, if any do. */
-export function moonUpText(night: Night, timeZone: string, zone: Zone): string {
-  const time = (at: Date) => timeText(at, timeZone, zone);
+/**
+ * When the moon is up within the night's window: the stretches that reach the dark, if any do. With a
+ * `date`, a time on another one says its weekday.
+ */
+export function moonUpText(night: Night, timeZone: string, zone: Zone, when: string, date?: CivilDate): string {
+  const time = (at: Date) => timeText(at, timeZone, zone, date);
   const up = above(night.moon, night);
   const reachingDark = up.filter((u) => night.dark.some((d) => u.start < d.end && u.end > d.start));
   const stretches = (reachingDark.length ? reachingDark : up).map(({ start, end }) => {
@@ -137,7 +149,7 @@ export function moonUpText(night: Night, timeZone: string, zone: Zone): string {
     if (set) return `until ${time(end)}`;
     return rose ? `from ${time(start)}` : 'all night';
   });
-  return stretches.length ? `Up ${stretches.join(', then ')}` : "Doesn't rise tonight";
+  return stretches.length ? `Up ${stretches.join(', then ')}` : `Doesn't rise ${when}`;
 }
 
 const DAY_MINUTES = 24 * 60;

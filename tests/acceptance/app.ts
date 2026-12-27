@@ -230,7 +230,8 @@ export async function lacks(page: Page, ...unwanted: (string | RegExp)[]): Promi
 // --- Moving around ---
 
 export const settingsButton = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true });
-export const pickADate = (page: Page) => page.getByRole('button', { name: 'Pick a date' });
+export const plannerButton = (page: Page) => page.getByRole('button', { name: 'Planner' });
+export const helpButton = (page: Page) => page.getByRole('button', { name: 'Help', exact: true });
 export const backToToday = (page: Page) => page.getByRole('button', { name: /^\W*Today$/ });
 export const arrow = (page: Page, which: 'previous' | 'next') =>
   page.getByRole('button', { name: new RegExp(which, 'i') });
@@ -239,8 +240,8 @@ export const day = (page: Page, monthDay: string) =>
   page.getByRole('button', { name: new RegExp(`^\\w{3}, ${monthDay}\\b`) });
 
 export async function openPlanner(page: Page): Promise<void> {
-  await pickADate(page).click();
-  await shows(page, 'Night of');
+  await plannerButton(page).click();
+  await shows(page, 'Morning Evening Daylight');
 }
 
 /** What the phone's date picker does once a date is chosen in it. */

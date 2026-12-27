@@ -74,6 +74,13 @@ describe('a day and its night', () => {
     expect([night.dark, night.moonlit]).toEqual([[], []]);
   });
 
+  it('gives the date its own morning and evening, even when the sun sets after midnight', () => {
+    crossing(day.daytime.sun.astronomical, ['2026-10-20T05:14-07:00'], ['2026-10-20T19:11-07:00']);
+    const { daytime } = skyDay(fairbanks, '2026-06-20');
+    crossing(daytime.sun.horizon, ['2026-06-20T02:58-08:00'], ['2026-06-21T00:46-08:00']);
+    expect(daytime.sun.civil.state).toBe('staysAbove');
+  });
+
   it('spans a clock change with a late moonrise', () => {
     const { night } = skyDay(yosemite, '2026-10-31');
     intervals(night.moonlit, [['2026-11-01T06:20Z', '2026-11-01T13:57Z']]);

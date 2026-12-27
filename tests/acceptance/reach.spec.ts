@@ -1,7 +1,7 @@
 // Story 003, AC-15 and AC-16: one bar of actions at the bottom, mirrored by hand, always reachable.
 import {
-  AC1, arrow, backToToday, cancel, coordinatesField, cssColor, dial, enterCoordinates, expect, handChoice, inSettings,
-  locationLine, openPlanner, pickADate, settingsButton, shows, showThisPlace, test, unavailable, updateGps,
+  AC1, arrow, backToToday, cancel, coordinatesField, cssColor, dial, enterCoordinates, expect, handChoice, helpButton, inSettings,
+  locationLine, openPlanner, plannerButton, settingsButton, shows, showThisPlace, test, unavailable, updateGps,
   chooseAppearance, type Phone,
 } from './app';
 import type { Locator, Page } from '@playwright/test';
@@ -9,16 +9,17 @@ import type { Locator, Page } from '@playwright/test';
 test.describe.configure({ mode: 'parallel' });
 
 type Hand = 'Left' | 'Right';
-type Screen = 'today' | 'planner' | 'settings' | 'form' | 'location';
+type Screen = 'today' | 'planner' | 'settings' | 'form' | 'location' | 'help';
 
 /** Each screen's bar, from the thumb's edge inward. The planner's arrows keep previous left of next. */
 function bar(page: Page, screen: Screen, hand: Hand): Locator[] {
   const arrows = [arrow(page, 'previous'), arrow(page, 'next')];
   switch (screen) {
-    case 'today': return [updateGps(page), pickADate(page), settingsButton(page)];
+    case 'today': return [updateGps(page), plannerButton(page), settingsButton(page)];
     case 'planner': return [...(hand === 'Right' ? arrows.reverse() : arrows), backToToday(page)];
     case 'settings': return [backToToday(page)];
     case 'form': return [showThisPlace(page), cancel(page)];
+    case 'help': return [backToToday(page)];
     case 'location': return [enterCoordinates(page), settingsButton(page)];
   }
 }
@@ -26,8 +27,9 @@ function bar(page: Page, screen: Screen, hand: Hand): Locator[] {
 async function go(page: Page, screen: Screen) {
   if (screen === 'planner') await openPlanner(page);
   if (screen === 'settings') await settingsButton(page).click();
+  if (screen === 'help') await helpButton(page).click();
   if (screen === 'form') await locationLine(page).click();
-  if (screen !== 'today' && screen !== 'location') await shows(page, { planner: 'Night of', settings: 'Settings', form: 'Time zone there' }[screen]);
+  if (screen !== 'today' && screen !== 'location') await shows(page, { planner: 'Morning Evening Daylight', settings: 'Settings', help: 'Reading the dial', form: 'Time zone there' }[screen]);
 }
 
 /** A phone on `screen`, with the hand chosen through Settings. */
@@ -57,7 +59,7 @@ async function inOrder(page: Page, screen: Screen, hand: Hand) {
   }
 }
 
-const SCREENS: Screen[] = ['today', 'planner', 'settings', 'form', 'location'];
+const SCREENS: Screen[] = ['today', 'planner', 'settings', 'form', 'location', 'help'];
 
 for (const screen of SCREENS) {
   for (const hand of ['Right', 'Left'] as const) {
@@ -109,7 +111,7 @@ for (const [mode, fill] of [['Light', '0F1B24'], ['Dark', '1A2A36']] as const) {
     await filled(backToToday(page), true);
     await backToToday(page).click();
     await filled(updateGps(page), true);
-    await filled(pickADate(page), false);
+    await filled(plannerButton(page), false);
     await openPlanner(page);
     await filled(backToToday(page), false);
     await backToToday(page).click();
@@ -121,8 +123,9 @@ for (const [mode, fill] of [['Light', '0F1B24'], ['Dark', '1A2A36']] as const) {
 
 test("003 AC-15: with the clock outside the covered years the planner's bar has only Today", async ({ open }) => { // 003 AC-15
   const page = await open({ at: '2100-03-01T12:00:00Z' });
-  await pickADate(page).click();
+  await plannerButton(page).click();
   await expect(backToToday(page)).toBeVisible();
+  await expect(helpButton(page)).toBeVisible(); // 004 AC-4
   await expect(arrow(page, 'previous')).toBeHidden();
   await expect(arrow(page, 'next')).toBeHidden();
   const { width, height } = page.viewportSize()!;

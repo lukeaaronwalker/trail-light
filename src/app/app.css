@@ -36,7 +36,7 @@ h1:focus { outline: none; }
 h1, h2 { font-weight: 700; }
 h1, h2, p { text-wrap: balance; }
 /* The title of a screen that has one to read. */
-.ask h1, .settings h1, .enter h1 { font-size: 30px; line-height: 34px; }
+.ask h1, .page h1, .enter h1 { font-size: 30px; line-height: 34px; }
 b, strong { font-weight: 700; }
 small { font-size: 14px; font-weight: 500; color: var(--sub); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -58,6 +58,9 @@ small { font-size: 14px; font-weight: 500; color: var(--sub); }
 .button.filled:disabled { background: none; color: var(--sub); border-color: var(--line); }
 .button[aria-disabled='true'] { cursor: default; }
 .sliders { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+header { display: flex; justify-content: flex-end; align-items: flex-start; }
+header .button { min-height: 44px; }
+.question { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .target { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 /* Wide enough for either label, so it keeps its size. It alone gives way on a narrower phone,
    which keeps the bar's margins. */
@@ -78,9 +81,7 @@ small { font-size: 14px; font-weight: 500; color: var(--sub); }
 
 /* Today */
 .today { justify-content: space-between; gap: 6px; }
-.today header { display: flex; }
-.horizon { font-size: 14px; line-height: 17px; color: var(--sub); padding: 6px 0; }
-.location { display: flex; max-width: 100%; gap: 6px; text-align: left; font-size: 15px; font-weight: 600; color: var(--sub); min-height: 44px; align-items: flex-start; padding-top: 3px; }
+.location { display: flex; min-width: 0; margin-right: auto; gap: 6px; text-align: left; font-size: 15px; font-weight: 600; color: var(--sub); min-height: 44px; align-items: flex-start; padding-top: 3px; }
 .location .facts { display: block; font-size: 14px; }
 .location strong { color: var(--ink); }
 .fact { display: inline-block; }
@@ -118,8 +119,7 @@ small { font-size: 14px; font-weight: 500; color: var(--sub); }
 .moon-row { display: flex; align-items: center; gap: 14px; }
 .moon-row h2 { font-size: 19px; line-height: 23px; }
 .moon-row p { font-size: 15px; line-height: 19px; color: var(--sub); }
-.disk { flex: none; width: 56px; height: 56px; }
-.moon-row .disk { width: 46px; height: 46px; }
+.disk { flex: none; width: 46px; height: 46px; }
 .disk-shadow { fill: var(--shadow); stroke: var(--ink); stroke-width: 1.5; }
 .disk-lit { fill: var(--moon); }
 
@@ -140,6 +140,10 @@ tbody td { text-align: right; padding-left: 6px; font-size: 17px; line-height: 2
 tbody td[colspan] { white-space: normal; }
 tbody td small { display: block; line-height: 17px; }
 .today tbody tr { height: 41px; }
+/* Three figures a row: how long is quieter than when, and a zone's name goes under its time. */
+.daytime tbody tr { height: 27px; }
+.daytime tbody td { white-space: normal; }
+.daytime tbody td:last-child { font-size: 15px; color: var(--sub); }
 
 .upcoming { list-style: none; }
 .upcoming li { display: flex; align-items: center; gap: 10px; min-height: 40px; border-top: 1px solid var(--line); font-size: 17px; font-weight: 600; }
@@ -161,10 +165,10 @@ tbody td small { display: block; line-height: 17px; }
 .planner { gap: 8px; }
 .planner [data-part='grid'] { flex: 1 0 auto; display: flex; flex-direction: column; }
 .planner .message { margin-top: 40px; }
-.planner header { display: flex; justify-content: center; }
 .arrow { width: 48px; padding: 0; }
 .arrow:disabled { opacity: 0.3; }
-.month { position: relative; min-width: 150px; min-height: 44px; display: grid; place-items: center; }
+/* Centered on the screen, past the Help button's 48 px. */
+.month { margin: 0 auto; left: 24px; position: relative; min-width: 150px; min-height: 44px; display: grid; place-items: center; }
 .month h1 { display: flex; align-items: center; gap: 5px; font-size: 19px; white-space: nowrap; }
 .down { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .month input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
@@ -179,22 +183,14 @@ tbody td small { display: block; line-height: 17px; }
 .day[aria-current] span { text-decoration: underline; text-underline-offset: 2px; }
 .day[aria-pressed='true'] { background: var(--button); color: var(--button-text); }
 .day[aria-pressed='true'] .moon-small { stroke: var(--button-text); }
-.key { font-size: 14px; line-height: 17px; color: var(--sub); margin-top: 4px; }
-[data-part='night'] { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; border-top: 2px solid var(--ink); padding-top: 8px; }
-[data-part='night'] h2 { font-size: 22px; line-height: 26px; }
+[data-part='day'] { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; border-top: 2px solid var(--ink); padding-top: 8px; }
+[data-part='day'] > h2 { font-size: 22px; line-height: 26px; }
 .where { font-size: 14px; line-height: 18px; font-weight: 600; }
-.facts-row { display: flex; align-items: center; gap: 14px; }
-.facts-row dl { display: grid; grid-template-columns: auto auto; column-gap: 14px; line-height: 20px; }
-.facts-row dt { color: var(--sub); white-space: nowrap; }
-.facts-row dd { font-weight: 700; }
-.planner tbody tr { height: 27px; }
-.planner tbody th { font-size: 16px; }
-.planner tbody .dot { width: 13px; height: 13px; }
 
-/* Settings */
-.settings { gap: 24px; }
+/* Settings and Help */
+.page { gap: 24px; }
 fieldset { border: 0; }
-legend, .settings h2 { width: 100%; font-size: 14px; font-weight: 600; color: var(--sub); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+legend, .page h2 { width: 100%; font-size: 14px; font-weight: 600; color: var(--sub); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .radio, .checkbox { display: flex; align-items: center; gap: 18px; min-height: 60px; border-bottom: 1px solid var(--line); font-size: 18px; font-weight: 600; cursor: pointer; }
 .radio:last-child, .checkbox:last-child { border-bottom: 0; }
 .checkbox { justify-content: space-between; }
@@ -206,9 +202,7 @@ legend, .settings h2 { width: 100%; font-size: 14px; font-weight: 600; color: va
 .radio input:checked { border: 8px solid var(--ink); }
 .checkbox input { width: 52px; height: 30px; border-radius: 15px; background: radial-gradient(circle at 13px, var(--sub) 9px, transparent 10px); }
 .checkbox input:checked { border-color: var(--ink); background: radial-gradient(circle at 35px, var(--bg) 9px, var(--ink) 10px); }
-.settings section p { padding-top: 14px; font-size: 17px; line-height: 23px; }
-.settings .version { padding-top: 0; color: var(--sub); }
-.settings .bar { margin-top: auto; }
+.page section p { text-wrap: pretty; padding-top: 14px; font-size: 17px; line-height: 23px; }
 
 /* Enter coordinates */
 .enter { gap: 20px; }
@@ -244,7 +238,6 @@ legend, .settings h2 { width: 100%; font-size: 14px; font-weight: 600; color: va
   :root[data-hand='left'] .today { grid-template-columns: minmax(0, 1fr) var(--size); }
   :root[data-hand='left'] .today > * { grid-column: 1; }
   :root[data-hand='left'] .today .dial { grid-column: 2; }
-  .horizon { padding: 2px 0; }
   .center { font-size: clamp(14px, 4.9cqw, 17px); }
   .center strong { font-size: min(50px, 14.4cqw); }
   .center strong.long { font-size: min(44px, 12.6cqw); }

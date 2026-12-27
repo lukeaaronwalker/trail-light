@@ -94,7 +94,7 @@ describe('the moon row', () => {
   });
   test('joins two stretches the moon is up', () => {
     const { night } = skyDay(kotzebue, '2026-03-21');
-    expect(moonUpText(night, kotzebue.timeZone, zoneFor(kotzebue.timeZone, night)))
+    expect(moonUpText(night, kotzebue.timeZone, zoneFor(kotzebue.timeZone, night), 'tonight'))
       .toMatch(/^Up until 4:2\d AM, then from (6:59|7:00|7:01) AM$/);
   });
 });
@@ -150,7 +150,7 @@ describe('Today', () => {
   });
   test('names the moon’s stretches that overlap the dark, not those in daylight', () => {
     const { night } = skyDay(canyon, '2026-11-01');
-    expect(moonUpText(night, canyon.timeZone, zoneFor(canyon.timeZone, night))).toMatch(/^Up from 12:\d\d AM$/);
+    expect(moonUpText(night, canyon.timeZone, zoneFor(canyon.timeZone, night), 'tonight')).toMatch(/^Up from 12:\d\d AM$/);
   });
   test('draws the thinnest moon 6 units wide and the fullest 14', () => {
     expect([moonWidth(0), moonWidth(1)]).toEqual([6, 14]);
@@ -179,11 +179,15 @@ describe('the planner', () => {
   test('keeps the month as drawn when another of its days is chosen', () => {
     expect(plannerParts(fix, '2026-10-25', now).grid).toBe(plannerParts(fix, '2026-10-20', now).grid);
   });
-  test('names the place, the fix’s age, the moon’s times and Today’s rows', () => {
-    const { night } = plannerParts(fix, '2026-10-20', now);
-    const text = night!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-    for (const words of ['At your location, 36.100° N, 112.100° W', 'GPS fix just now', 'Up 2:55 PM to 1:53 AM',
-      'Without moon', 'Full dark starts / ends astronomical']) expect(text).toContain(words);
+  test('names the place, the fix’s age, the moon’s times and the day’s rows', () => {
+    const { day } = plannerParts(fix, '2026-10-20', now);
+    const text = day!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    for (const words of ['At your location, 36.100° N, 112.100° W', 'GPS fix just now', 'Up 2:55 PM to 1:53 AM Wed',
+      'Dark without moon', 'Full dark ends / starts astronomical']) expect(text).toContain(words);
+  });
+  test('counts a few seconds of moonlight as none', () => {
+    const { day } = plannerParts({ ...fix, ...yosemite }, '2027-04-05', now);
+    expect(day).toContain('<h2>No moonlight Mon night</h2>');
   });
   test('labels a day with its moonlight', () => {
     expect(dayLabel(skyDay(canyon, '2026-10-20').night)).toMatch(/^Tue, Oct 20\. 7h 4\dm of moonlight, 7\d% lit$/);
