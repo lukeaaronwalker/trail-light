@@ -158,6 +158,37 @@ async function threeScreens(page: Page) {
   return { today, planner, settings };
 }
 
+/**
+ * Where two pictures visibly differ and by how much, or 'nowhere'. Drawing the same page twice can
+ * round the edge of a curve differently: GitHub's machine moved one pixel by 5 shades of 255, so up
+ * to 8, which no eye can see, counts as the same.
+ */
+const differences = (page: Page, before: Buffer, after: Buffer) => page.evaluate(async (pictures) => {
+  const [a, b] = await Promise.all(pictures.map(async (base64) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${base64}`;
+    await picture.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [picture.width, picture.height];
+    const pen = canvas.getContext('2d')!;
+    pen.drawImage(picture, 0, 0);
+    return pen.getImageData(0, 0, picture.width, picture.height);
+  }));
+  if (a!.width !== b!.width || a!.height !== b!.height) return `${a!.width}x${a!.height} became ${b!.width}x${b!.height}`;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  let most = 0;
+  for (let i = 0; i < a!.data.length; i += 4) {
+    const by = Math.max(...[0, 1, 2].map((c) => Math.abs(a!.data[i + c]! - b!.data[i + c]!)));
+    if (by <= 8) continue;
+    xs.push((i / 4) % a!.width);
+    ys.push(Math.floor(i / 4 / a!.width));
+    most = Math.max(most, by);
+  }
+  return xs.length === 0 ? 'nowhere'
+    : `${xs.length} pixels, by up to ${most} of 255, in x ${Math.min(...xs)}-${Math.max(...xs)}, y ${Math.min(...ys)}-${Math.max(...ys)}`;
+}, [before.toString('base64'), after.toString('base64')]);
+
 for (const base of ['/', '/trail-light/']) {
   test(`AC-23: served from ${base}, all three screens work the same with no network`, async ({ browser }) => { // AC-23
     const site = await host(buildA, base);
@@ -176,7 +207,12 @@ for (const base of ['/', '/trail-light/']) {
     expect(await loadedFonts(again), 'Barlow offline').toBeGreaterThan(0);
     for (const screen of ['today', 'planner', 'settings'] as const) {
       expect.soft(offline[screen].text, screen).toBe(online[screen].text);
-      expect.soft(offline[screen].image.equals(online[screen].image), `${screen} looks the same`).toBe(true);
+      const where = await differences(again, online[screen].image, offline[screen].image);
+      if (where !== 'nowhere') {
+        writeFileSync(test.info().outputPath(`${screen}-online.png`), online[screen].image);
+        writeFileSync(test.info().outputPath(`${screen}-offline.png`), offline[screen].image);
+      }
+      expect.soft(where, `where ${screen} looks different offline`).toBe('nowhere');
     }
     await again.reload();
     await shows(again, 'Daylight left');

@@ -7,6 +7,24 @@ import { join, relative } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
+// The bundle contains almanac, whose license asks for its notices to go with every copy.
+function licenses(): Plugin {
+  return {
+    name: 'licenses',
+    apply: 'build',
+    generateBundle() {
+      const from = (path: string) => readFileSync(join(import.meta.dirname, path), 'utf8');
+      const almanac = 'node_modules/@openwaters/almanac';
+      const source = [
+        `Trail Light\n\n${from('LICENSE')}`,
+        `@openwaters/almanac\n\n${from(`${almanac}/LICENSE`)}\n${from(`${almanac}/NOTICE`)}`,
+        `Barlow font\n\n${from('public/fonts/LICENSE.txt')}`,
+      ].join(`\n${'-'.repeat(80)}\n\n`);
+      this.emitFile({ type: 'asset', fileName: 'licenses.txt', source });
+    },
+  };
+}
+
 function offlineFiles(): Plugin {
   let out = 'dist';
   return {
@@ -36,7 +54,7 @@ function offlineFiles(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [offlineFiles()],
+  plugins: [licenses(), offlineFiles()],
   build: {
     rolldownOptions: {
       input: { index: 'index.html', sw: 'src/sw.ts' },
