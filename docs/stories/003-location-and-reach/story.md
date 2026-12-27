@@ -1,5 +1,5 @@
 # 003 Location by GPS or by hand, buttons within reach, and the dial's focus
-Status: building
+Status: done
 Mode: deliver   Size: story   Needs plan: yes
 
 ## Why
