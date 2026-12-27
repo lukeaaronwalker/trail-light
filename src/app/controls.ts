@@ -1,0 +1,54 @@
+// The controls every screen is composed from, each from what it says to HTML. They hold no state:
+// main.ts hears them by `data-action` and, for a setting, by the input's `name`.
+
+import { sliders } from './icons';
+
+export function button({ action, label = '', icon = '', kind = 'outlined', name, look, data = {}, disabled }: {
+  action: string;
+  label?: string;
+  icon?: string;
+  /** `icon` is a bare drawing, which then needs a `name`. */
+  kind?: 'filled' | 'outlined' | 'icon';
+  name?: string;
+  look?: string;
+  data?: Record<string, string>;
+  disabled?: boolean;
+}): string {
+  const attributes = [
+    `class="button ${kind}${look ? ` ${look}` : ''}"`,
+    `data-action="${action}"`,
+    ...Object.entries(data).map(([key, value]) => `data-${key}="${value}"`),
+    ...(name ? [`aria-label="${name}"`] : []),
+    ...(disabled ? ['disabled'] : []),
+  ];
+  return `<button type="button" ${attributes.join(' ')}>${icon}${label}</button>`;
+}
+
+export const settingsButton = button({ action: 'settings', kind: 'icon', icon: sliders, name: 'Settings' });
+
+/** A screen's actions at its foot, given from the thumb's edge inward; CSS mirrors them by hand. */
+export const bar = (items: string[]): string => `<div class="bar">${items.join('')}</div>`;
+
+/** A label with its input, and a line of small text that describes it. */
+function control(type: 'radio' | 'checkbox', name: string, value: string, label: string, about: string, checked: boolean): string {
+  const id = `${name}-${value}`;
+  const input = `<input type="${type}"${type === 'checkbox' ? ' role="switch"' : ''} name="${name}" value="${value}"`
+    + ` aria-labelledby="name-${id}"${about ? ` aria-describedby="about-${id}"` : ''}${checked ? ' checked' : ''}>`;
+  const text = `<span class="text"><span id="name-${id}">${label}</span>${about ? `<small id="about-${id}">${about}</small>` : ''}</span>`;
+  return `<label class="${type}">${type === 'radio' ? input + text : text + input}</label>`;
+}
+
+/** One choice of several, under its own name; `row` sets short ones side by side. */
+export function choiceGroup({ name, legend, choices, chosen, row }: {
+  name: string;
+  legend: string;
+  choices: readonly { value: string; label: string; about?: string }[];
+  chosen: string;
+  row?: boolean;
+}): string {
+  const items = choices.map(({ value, label, about = '' }) => control('radio', name, value, label, about, value === chosen));
+  return `<fieldset><legend>${legend}</legend><div class="choices${row ? ' row' : ''}">${items.join('')}</div></fieldset>`;
+}
+
+export const toggle = ({ name, label, about = '', on }: { name: string; label: string; about?: string; on: boolean }): string =>
+  control('checkbox', name, 'on', label, about, on);

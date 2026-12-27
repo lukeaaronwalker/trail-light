@@ -5,7 +5,8 @@ import { civilDate, addDays } from '../civilTime';
 import type { Fix, Located } from '../location';
 import { skyNow, type Crossings, type Night, type SkyNow } from '../sky';
 import { dial, moonDisk } from './dial';
-import { pin, slidersButton } from './icons';
+import { bar, button, settingsButton } from './controls';
+import { pin, target } from './icons';
 import { LEVELS, sunTable } from './table';
 import {
   ageText, clockMinute, countdownText, degreesText, moonHeading, moonUpText, phaseText, shownMinute,
@@ -21,11 +22,15 @@ export const OUT_OF_RANGE = "Can't work out the sky for this date. Check the pho
 export function todayFrame(): string {
   return `<div class="screen today">
 <h1 class="unseen" tabindex="-1">Today</h1>
-<header><button type="button" class="location" data-action="locate" data-part="location"></button>${slidersButton}</header>
+<header><div class="location" data-part="location"></div></header>
 <div class="dial" data-part="dial"></div>
 <div data-part="moon"></div>
-<div data-part="times"></div>
-<footer><p>Times assume a flat horizon.<br>Peaks hide the sun sooner.</p><button type="button" class="pill" data-action="planner">Pick a date</button></footer>
+<div class="times"><div data-part="times"></div><p class="horizon">Times assume a flat horizon. Peaks hide the sun sooner.</p></div>
+${bar([
+    button({ action: 'locate', kind: 'filled', look: 'locate-button', icon: target, label: '<span data-part="locate-label">Update GPS</span>' }),
+    button({ action: 'planner', label: 'Pick a date' }),
+    settingsButton,
+  ])}
 </div>`;
 }
 
@@ -127,12 +132,13 @@ function table(night: Night, now: number, timeZone: string, zone: Zone): string 
 
 /** The changing parts of Today, or null when the clock is outside the years the sky covers. */
 export function todayParts(fix: Fix, now: number, note: FixNote): Record<string, string> {
+  const label = note === 'finding' ? 'Finding…' : 'Update GPS';
   let sky: SkyNow;
   try {
     sky = skyNow(fix, new Date(now));
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    return { location: location(fix, now, null, note), dial: `<p class="message">${OUT_OF_RANGE}</p>`, moon: '', times: '' };
+    return { 'locate-label': label, location: location(fix, now, null, note), dial: `<p class="message">${OUT_OF_RANGE}</p>`, moon: '', times: '' };
   }
   const { night } = sky;
   const { timeZone } = fix;
@@ -141,6 +147,7 @@ export function todayParts(fix: Fix, now: number, note: FixNote): Record<string,
   const none = big.startsWith('No ');
   const size = none ? 'words' : /\d\dh/.test(big) ? 'long' : '';
   return {
+    'locate-label': label,
     location: location(fix, now, zone, note),
     dial: dial(timeZone, night, sky.sun, now, zone)
       + `<div class="center"><span>${above}</span> <strong class="${size}">${big}</strong> <span${none ? ' class="span-of"' : ''}>${below}</span></div>`,

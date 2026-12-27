@@ -74,6 +74,27 @@ describe('locate', () => {
       .toEqual({ state: 'saved', fix, reason: 'unavailable' });
   });
 
+  it('neither answers nor saves once aborted', async () => {
+    for (const answers of [true, false]) {
+      let reply = () => {};
+      const geolocation: Pick<Geolocation, 'getCurrentPosition'> = {
+        getCurrentPosition: (ok, fail) => {
+          reply = () => (answers ? answering : failing(2)).getCurrentPosition(ok, fail);
+        },
+      };
+      const storage = memory();
+      const request = new AbortController();
+      let answered = false;
+      void locate({ geolocation, storage, timeZone: () => 'America/Phoenix', signal: request.signal })
+        .then(() => { answered = true; });
+      request.abort();
+      reply();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(answered).toBe(false);
+      expect(savedFix(storage)).toBeNull();
+    }
+  });
+
   it('still answers when storage throws', async () => {
     const broken = {
       getItem: () => { throw new Error('blocked'); },

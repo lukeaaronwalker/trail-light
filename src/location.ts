@@ -38,14 +38,17 @@ export function locate(phone: {
   geolocation: Pick<Geolocation, 'getCurrentPosition'>;
   storage: Pick<Storage, 'getItem' | 'setItem'>;
   timeZone: () => string; // read when the fix arrives
+  signal?: AbortSignal; // aborted, the request never answers and saves nothing
 }): Promise<Located> {
   return new Promise((resolve) => {
     const fail = (reason: FixFailure) => {
+      if (phone.signal?.aborted) return;
       const fix = savedFix(phone.storage);
       resolve(fix ? { state: 'saved', fix, reason } : { state: 'none', reason });
     };
     phone.geolocation.getCurrentPosition(
       ({ coords, timestamp }) => {
+        if (phone.signal?.aborted) return;
         let fix: Fix;
         try {
           fix = {

@@ -1,7 +1,8 @@
 // What stands in for Today until there is a fix.
 
 import type { FixFailure } from '../location';
-import { slidersButton } from './icons';
+import { bar, button, settingsButton } from './controls';
+import { target } from './icons';
 
 export type LocationState = 'first' | 'finding' | FixFailure;
 
@@ -21,10 +22,10 @@ export function locationScreen(state: LocationState, standalone: boolean): strin
   const label = state === 'first' || state === 'finding' ? 'Use my location' : 'Try again';
   const note = standalone ? '' : '<p class="home-note">To use it without signal: tap Share, then Add to Home Screen, and open it once from there while you are still online.</p>';
   return `<div class="screen locate">
-<header>${slidersButton}</header>
 <div class="ornament" aria-hidden="true"></div>
 <div class="ask"><h1 tabindex="-1">${heading}</h1><p>${body}</p>
-<button type="button" class="pill wide" data-action="locate"${state === 'finding' ? ' disabled' : ''}>${label}</button></div>
+${button({ action: 'locate', kind: 'filled', look: 'wide', icon: target, label, disabled: state === 'finding' })}</div>
 ${note}
+${bar([settingsButton])}
 </div>`;
 }

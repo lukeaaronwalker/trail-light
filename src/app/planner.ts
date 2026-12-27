@@ -4,6 +4,7 @@
 import { addDays, assertDate, civilDate, LAST_DATE } from '../civilTime';
 import type { Fix } from '../location';
 import { skyDays, skyNow, type CivilDate, type Night, type SkyDay } from '../sky';
+import { bar, button } from './controls';
 import { moonDisk, smallDial } from './dial';
 import { chevron, downArrow } from './icons';
 import { sunTable } from './table';
@@ -39,23 +40,26 @@ export function todayAt(fix: Fix, now: number): CivilDate | null {
   }
 }
 
+const toToday = button({ action: 'today', icon: chevron(-1), label: 'Today' });
+
+const arrow = (by: -1 | 1, name: string) =>
+  button({ action: 'month', look: 'arrow', icon: chevron(by), name, data: { by: String(by) } });
+
 export function plannerFrame(): string {
   return `<div class="screen planner">
-<header><button type="button" class="back" data-action="today">${chevron(-1)}Today</button>
-<div class="months"><button type="button" class="arrow" data-action="month" data-by="-1" aria-label="Previous month">${chevron(-1)}</button>
-<div class="month"><h1 tabindex="-1" data-part="title"></h1><input type="date" min="1951-01-01" max="${LAST_DATE}" aria-label="Choose a date"></div>
-<button type="button" class="arrow" data-action="month" data-by="1" aria-label="Next month">${chevron(1)}</button></div></header>
+<header><div class="month"><h1 tabindex="-1" data-part="title"></h1><input type="date" min="1951-01-01" max="${LAST_DATE}" aria-label="Choose a date"></div></header>
 <div data-part="grid"></div>
 <div data-part="night"></div>
+${bar([`<div class="arrows">${arrow(-1, 'Previous month')}${arrow(1, 'Next month')}</div>`, toToday])}
 </div>`;
 }
 
 /** With the clock outside the years the sky covers there is no month to show or choose. */
 export function wrongClockFrame(): string {
   return `<div class="screen planner">
-<header><button type="button" class="back" data-action="today">${chevron(-1)}Today</button></header>
 <h1 class="unseen" tabindex="-1">Planner</h1>
 <p class="message">${OUT_OF_RANGE}</p>
+${bar([toToday])}
 </div>`;
 }
 
