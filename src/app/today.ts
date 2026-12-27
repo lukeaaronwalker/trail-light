@@ -2,11 +2,12 @@
 // The frame is built once; `todayParts` is what a new minute or a new fix replaces.
 
 import { civilDate, addDays } from '../civilTime';
-import type { Fix, Located } from '../location';
-import { skyNow, type Crossings, type Night, type SkyNow } from '../sky';
+import { isEntered, type Located, type Spot } from '../location';
+import { skyNow, type Crossings, type Level, type Night, type SkyNow } from '../sky';
 import { dial, moonDisk } from './dial';
-import { pin, slidersButton } from './icons';
-import { LEVELS, sunTable } from './table';
+import { bar, button, settingsButton } from './controls';
+import { pencil, pin, target } from './icons';
+import { LEVELS, levelNames, missingNames, sunTable } from './table';
 import {
   ageText, clockMinute, countdownText, degreesText, moonHeading, moonUpText, phaseText, shownMinute,
   timeText, weekday, zoneFor, type Zone,
@@ -21,20 +22,24 @@ export const OUT_OF_RANGE = "Can't work out the sky for this date. Check the pho
 export function todayFrame(): string {
   return `<div class="screen today">
 <h1 class="unseen" tabindex="-1">Today</h1>
-<header><button type="button" class="location" data-action="locate" data-part="location"></button>${slidersButton}</header>
+<header><button type="button" class="location" data-action="enter" data-part="location"></button></header>
 <div class="dial" data-part="dial"></div>
 <div data-part="moon"></div>
-<div data-part="times"></div>
-<footer><p>Times assume a flat horizon.<br>Peaks hide the sun sooner.</p><button type="button" class="pill" data-action="planner">Pick a date</button></footer>
+<div class="times"><div data-part="times"></div><p class="horizon">Times assume a flat horizon. Peaks hide the sun sooner.</p></div>
+${bar([
+    button({ action: 'locate', kind: 'filled', look: 'locate-button', icon: target, label: '<span data-part="locate-label">Update GPS</span>' }),
+    button({ action: 'planner', label: 'Pick a date' }),
+    settingsButton,
+  ])}
 </div>`;
 }
 
 /** The place to show once a request has answered, and what its line then adds. */
-export function afterRequest(current: Fix | null, found: Located): { fix: Fix | null; note: FixNote } {
-  if (found.state === 'current') return { fix: found.fix, note: found.saved ? null : 'unsaved' };
+export function afterRequest(current: Spot | null, found: Located): { spot: Spot | null; note: FixNote } {
+  if (found.state === 'current') return { spot: found.fix, note: found.saved ? null : 'unsaved' };
   // A failure never takes a place off the screen, even for a newer saved one.
   return {
-    fix: current ?? (found.state === 'saved' ? found.fix : null),
+    spot: current ?? (found.state === 'saved' ? found.fix : null),
     note: found.reason === 'denied' ? 'off' : 'nofix',
   };
 }
@@ -48,31 +53,37 @@ export const factsHtml = (facts: Fact[]): string => facts.map(({ html, look }, i
   return `<span class="fact">${body}${i < facts.length - 1 ? ' ·' : ''}</span>`;
 }).join(' ');
 
-/** The zone, where there is one to name, and how old the fix is. */
-export function fixFacts(fix: Fix, now: number, zone: Zone | null): Fact[] {
-  const age = ageText(fix.fixedAt, now);
+/** The zone, where there is one to name, and how old the fix is or that there was none. */
+export function fixFacts(spot: Spot, now: number, zone: Zone | null): Fact[] {
+  const age = isEntered(spot) ? { text: 'Entered by hand', old: true } : ageText(spot.fixedAt, now);
   return [
     ...(zone ? [{ html: `<strong>${zone.label}</strong>` }] : []),
     { html: age.text, look: age.old ? 'old' : '' },
   ];
 }
 
-function location(fix: Fix, now: number, zone: Zone | null, note: FixNote): string {
-  const facts = [...fixFacts(fix, now, zone), ...(note ? [{ html: NOTES[note] }] : [])];
-  return `${pin}<span><span>${degreesText(fix.latitude, fix.longitude)}</span> <span class="facts">${factsHtml(facts)}</span></span>`;
+function location(spot: Spot, now: number, zone: Zone | null, note: FixNote): string {
+  const facts = [...fixFacts(spot, now, zone), ...(note ? [{ html: NOTES[note] }] : [])];
+  return `${pin}<span><span>${degreesText(spot.latitude, spot.longitude)}</span>${pencil} <span class="facts">${factsHtml(facts)}</span></span>`;
 }
 
-/** What the middle of the dial says. */
-export function center(sky: SkyNow, now: number, timeZone: string, zone: Zone): [string, string, string] {
-  const { isUp, until } = sky.sun;
+/** What the middle of the dial says, counting to the focus's next dusk or dawn. */
+export function center(
+  sky: SkyNow, now: number, timeZone: string, zone: Zone, focus: Level,
+): [string, string, string] {
+  const names = levelNames(focus);
+  const { isUp, until } = sky.levels[focus];
   if (!until) {
-    return [isUp ? 'Sun is up' : 'Sun is down', isUp ? 'No sunset' : 'No sunrise', 'in the next 48 hours'];
+    const missing = missingNames(focus)[isUp ? 0 : 1];
+    return [isUp ? names.above : names.below, `No ${missing}`, 'in the next 48 hours'];
   }
   const left = countdownText(until, now) ?? 'under 1m';
   // A day or more off, the clock time alone would read as the next one.
   const far = shownMinute(until) - clockMinute(now) >= 24 * 3_600_000;
   const at = timeText(until, timeZone, zone, far ? civilDate(timeZone, now) : undefined);
-  if (!isUp) return ['Sunrise in', left, at];
+  if (!isUp) return [`${names.dawn} in`, left, at];
+  // A twilight's name is in the first line.
+  if (focus !== 'horizon') return [`${names.dusk} in`, left, at];
   // With a zone's name to carry there is no room for "Sunset", which the heading implies.
   return ['Daylight left', left, zone.suffix(until.getTime()) ? at : `Sunset ${at}`];
 }
@@ -126,25 +137,27 @@ function table(night: Night, now: number, timeZone: string, zone: Zone): string 
 }
 
 /** The changing parts of Today, or null when the clock is outside the years the sky covers. */
-export function todayParts(fix: Fix, now: number, note: FixNote): Record<string, string> {
+export function todayParts(spot: Spot, now: number, note: FixNote, focus: Level): Record<string, string> {
+  const label = note === 'finding' ? 'Finding…' : 'Update GPS';
   let sky: SkyNow;
   try {
-    sky = skyNow(fix, new Date(now));
+    sky = skyNow(spot, new Date(now));
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    return { location: location(fix, now, null, note), dial: `<p class="message">${OUT_OF_RANGE}</p>`, moon: '', times: '' };
+    return { 'locate-label': label, location: location(spot, now, null, note), dial: `<p class="message">${OUT_OF_RANGE}</p>`, moon: '', times: '' };
   }
   const { night } = sky;
-  const { timeZone } = fix;
+  const { timeZone } = spot;
   const zone = zoneFor(timeZone, night);
-  const [above, big, below] = center(sky, now, timeZone, zone);
+  const [above, big, below] = center(sky, now, timeZone, zone, focus);
   const none = big.startsWith('No ');
   const size = none ? 'words' : /\d\dh/.test(big) ? 'long' : '';
   return {
-    location: location(fix, now, zone, note),
-    dial: dial(timeZone, night, sky.sun, now, zone)
+    'locate-label': label,
+    location: location(spot, now, zone, note),
+    dial: dial(timeZone, night, sky.sun, now, zone, focus)
       + `<div class="center"><span>${above}</span> <strong class="${size}">${big}</strong> <span${none ? ' class="span-of"' : ''}>${below}</span></div>`,
-    moon: `<div class="moon-row">${moonDisk(night, fix.latitude)}<div><h2>${moonHeading(night, now, timeZone, zone)}</h2>`
+    moon: `<div class="moon-row">${moonDisk(night, spot.latitude)}<div><h2>${moonHeading(night, now, timeZone, zone)}</h2>`
       + `<p>${phaseText(night)}</p><p>${moonUpText(night, timeZone, zone)}</p></div></div>`,
     times: showsList(sky, now) ? list(night, now, timeZone, zone) : table(night, now, timeZone, zone),
   };

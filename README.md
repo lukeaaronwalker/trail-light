@@ -4,8 +4,19 @@ An offline sun and moon app for backpacking: how much daylight is left, how much
 expect, when the sun rises, today and on any future date.
 
 A web app installed to an iPhone's Home Screen. There is no server: every time is calculated on
-the phone with [almanac](https://github.com/openwatersio/almanac), from the current GPS location
-or the last one saved.
+the phone with [almanac](https://github.com/openwatersio/almanac), for one place: a GPS fix, or
+coordinates you type in.
+
+## Use it
+
+- **GPS** is asked when the app opens and when you tap `Update GPS`, never on returning to it.
+  Settings can turn off the first. A request still unanswered when you leave is asked again when you
+  come back.
+- **Coordinates:** tap the location at the top of Today. Latitude and longitude in decimal degrees,
+  degrees and minutes, or degrees, minutes and seconds, with the time zone there. A typed place stays,
+  tagged `Entered by hand`, until you tap `Update GPS`.
+- **Settings** also choose which thumb the buttons sit by and what the dial counts down to: sunset
+  and sunrise, or civil, nautical or astronomical dusk and dawn.
 
 ## Run it
 

@@ -2,7 +2,7 @@
 import {
   AC1, answer, asks, chooseInPicker, day, denied, everest, expect, fairbanks, fiordland, fixAt,
   grandCanyon, kotzebue, lacks, openPlanner, arrow, pickADate, row, screenText, setGps, shows, test, timedOut,
-  unavailable, utqiagvik, visible, yosemite, backToToday, type Spot,
+  unavailable, utqiagvik, visible, yosemite, backToToday, coordinatesField, locationLine, updateGps, type Spot,
 } from './app';
 
 test.describe.configure({ mode: 'parallel' });
@@ -179,6 +179,7 @@ test('AC-12: after a night asleep, nothing old is left within a second of return
   await visible(page, true);
   await page.clock.runFor(900);
   await shows(page, 'Daylight left', '9h 45m', 'Sunset 5:45 PM', 'Thu morning', 'GPS fix 15h ago');
+  expect(await asks(page), 'returning asks nothing (003 AC-1)').toBe(1);
   await lacks(page, /(?<!\dh )\b46m\b/, 'Wed morning', '5:46 PM', 'just now');
 });
 
@@ -195,31 +196,25 @@ test('the location line gives coordinates, zone and the age of the fix', async (
   await shows(page, 'Old GPS fix, 3d ago');
 });
 
-test('tapping the location line asks again, and only the latest answer is shown', async ({ open }) => {
-  const page = await open({ at: AC1, gps: { kind: 'wait' } });
-  await shows(page, 'finding you…');
-  await page.getByRole('button', { name: /36\.100° N/ }).click();
-  await expect.poll(() => asks(page)).toBe(2);
-  await answer(page, 1, fixAt(yosemite));
-  await shows(page, '37.750° N, 119.600° W');
-  await answer(page, 0, fixAt(kotzebue));
-  await page.clock.runFor(1000);
-  await lacks(page, '66.900° N');
-  await shows(page, '37.750° N, 119.600° W');
+test('003: the location line opens Enter coordinates and asks nothing', async ({ open }) => { // 003 AC-1
+  const page = await open({ at: AC1 });
+  await shows(page, 'GPS fix just now');
+  await locationLine(page).click();
+  await expect(coordinatesField(page)).toHaveValue('');
+  expect(await asks(page)).toBe(1);
 });
 
-test('returning to the app asks for a new fix and keeps the planner and its chosen date', async ({ open }) => {
+test('003: returning to the app asks nothing and keeps the planner and its chosen date', async ({ open }) => { // 003 AC-1
   const page = await open({ at: AC1 });
   await openPlanner(page);
   await day(page, 'Oct 25').click();
-  const before = await asks(page);
   await setGps(page, fixAt(yosemite));
   await visible(page, false);
   await page.clock.setSystemTime(new Date('2026-10-22T09:00:00-07:00'));
   await visible(page, true);
   await page.clock.runFor(900);
-  await expect.poll(() => asks(page)).toBeGreaterThan(before);
-  await shows(page, 'Night of Sun, Oct 25');
+  await shows(page, 'Night of Sun, Oct 25', '36.100° N');
+  expect(await asks(page)).toBe(1);
 });
 
 test('a phone clock outside 1951 to 2099 says so', async ({ open }) => {
@@ -250,7 +245,7 @@ for (const [name, gps, ending] of [['unavailable', unavailable, 'no new fix'], [
     const page = await open({ at: AC1, gps: fixAt(yosemite), fullStorage: true });
     await shows(page, '37.750° N, 119.600° W', "can't be saved on this phone");
     await setGps(page, gps);
-    await page.getByRole('button', { name: /37\.750° N/ }).click();
+    await updateGps(page).click();
     await shows(page, ending);
     await shows(page, '37.750° N, 119.600° W');
     await lacks(page, '36.100° N');

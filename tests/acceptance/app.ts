@@ -67,6 +67,7 @@ export async function openPhone(browser: Browser, baseURL: string, phone: Phone)
   await context.clock.pauseAt(at);
   await context.addInitScript(({ gps }) => {
     const w = window as any;
+    const store = Storage.prototype.setItem; // kept: a test may make later writes fail
     w.__gps = gps;
     w.__asks = 0;
     w.__pending = [];
@@ -81,6 +82,8 @@ export async function openPhone(browser: Browser, baseURL: string, phone: Phone)
       value: {
         getCurrentPosition(ok: any, fail: any) {
           w.__asks += 1;
+          // Also counted across reloads of this tab, for an app that reloads itself.
+          store.call(sessionStorage, 'acceptance.asks', String(Number(sessionStorage.getItem('acceptance.asks')) + 1));
           const g = w.__gps;
           if (g.kind === 'wait') w.__pending.push({ ok, fail });
           else queueMicrotask(() => answer(ok, fail, g));
@@ -132,6 +135,8 @@ export const test = base.extend<{ open: (phone: Phone) => Promise<Page> }>({
 
 export const setGps = (page: Page, gps: Gps) => page.evaluate((g) => { (window as any).__gps = g; }, gps);
 export const asks = (page: Page) => page.evaluate(() => (window as any).__asks as number);
+/** Requests made by this tab, reloads included. */
+export const totalAsks = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('acceptance.asks')));
 export const answer = (page: Page, index: number, gps: Gps) =>
   page.evaluate(([i, g]) => (window as any).__answer(i, g), [index, gps] as const);
 
@@ -250,6 +255,70 @@ export async function chooseInPicker(page: Page, date: string): Promise<void> {
 export async function chooseAppearance(page: Page, name: 'Dark' | 'Light' | 'System' | 'Time of day') {
   await page.getByRole('radio', { name: new RegExp(`^${name}`) }).check();
 }
+
+// --- Story 003: the bar, the location line, the form and the settings ---
+
+/** The bar's button for a new fix, in either of its two states. */
+export const updateGps = (page: Page) => page.getByRole('button', { name: /^\W*(Update GPS|Finding…)$/ });
+/** Today's coordinates, which open `Enter coordinates`. */
+export const locationLine = (page: Page) => page.getByRole('button', { name: /\d+\.\d{3}° [NS]/ });
+export const enterCoordinates = (page: Page) => page.getByRole('button', { name: 'Enter coordinates' });
+export const showThisPlace = (page: Page) => page.getByRole('button', { name: 'Show this place' });
+export const cancel = (page: Page) => page.getByRole('button', { name: 'Cancel' });
+export const coordinatesField = (page: Page) => page.getByLabel('Latitude, longitude');
+export const zoneList = (page: Page) => page.getByLabel('Time zone there');
+
+export const zoneChoices = (page: Page) => zoneList(page).evaluate((list: HTMLSelectElement) =>
+  [...list.options].map((o) => o.text.trim()));
+
+/** The choice whose text is `name`, then its offset: "Arizona, UTC−7". */
+export async function chooseZone(page: Page, name: string): Promise<void> {
+  const index = (await zoneChoices(page)).findIndex((text) => text.startsWith(`${name}, UTC`));
+  expect(index, `"${name}" is in the time zone list`).toBeGreaterThanOrEqual(0);
+  await zoneList(page).selectOption({ index });
+}
+
+/** From Today or the location screen: types a place in and shows it. */
+export async function enterPlace(page: Page, typed: string, zone: string): Promise<void> {
+  await locationLine(page).or(enterCoordinates(page)).first().click();
+  await coordinatesField(page).fill(typed);
+  await chooseZone(page, zone);
+  await showThisPlace(page).click();
+  await shows(page, 'Entered by hand');
+}
+
+export const findMe = (page: Page) => page.getByRole('switch', { name: /Find me when the app opens/ })
+  .or(page.getByRole('checkbox', { name: /Find me when the app opens/ }));
+
+export const group = (page: Page, name: RegExp) =>
+  page.getByRole('radiogroup', { name }).or(page.getByRole('group', { name })).first();
+export const handChoice = (page: Page, hand: 'Left' | 'Right') =>
+  group(page, /Handedness/).getByRole('radio', { name: hand });
+export type Focus = 'Sunset and sunrise' | 'Last and first light' | 'Horizon gone and back' | 'Full dark';
+export const focusChoice = (page: Page, focus: Focus) =>
+  group(page, /Dial focus/).getByRole('radio', { name: new RegExp(`^${focus}`) });
+
+/** Opens Settings from a screen with its button, does `change`, and goes back. */
+export async function inSettings(page: Page, change: () => Promise<unknown>): Promise<void> {
+  await settingsButton(page).click();
+  await change();
+  await backToToday(page).click();
+}
+
+/** The filled tag around `words`: its two colors and all it holds. */
+export async function tag(page: Page, words: string) {
+  await shows(page, words);
+  return page.getByText(words).last().evaluate((el) => {
+    let box: Element = el;
+    while (box.parentElement && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)') box = box.parentElement;
+    return {
+      fill: getComputedStyle(box).backgroundColor, ink: getComputedStyle(el).color,
+      text: (box as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
+    };
+  });
+}
+
+export const cssColor = (h: string) => `rgb(${hex(h).join(', ')})`;
 
 // --- What is painted ---
 

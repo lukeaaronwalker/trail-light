@@ -29,7 +29,9 @@ export type PhaseName =
   | 'new' | 'waxingCrescent' | 'firstQuarter' | 'waxingGibbous'
   | 'full' | 'waningGibbous' | 'lastQuarter' | 'waningCrescent';
 export interface UpOrDown { isUp: boolean; until: Date | null } // null: no change within 48 hours
-export interface SkyNow { date: CivilDate; sun: UpOrDown; moon: UpOrDown; night: Night }
+export type Level = keyof SkyWindow['sun'];
+/** `levels` says of each level what `sun` says of the horizon, which it is. */
+export interface SkyNow { date: CivilDate; sun: UpOrDown; levels: Record<Level, UpOrDown>; moon: UpOrDown; night: Night }
 
 const HOUR = 3_600_000;
 const DEG = Math.PI / 180;
@@ -72,10 +74,14 @@ export function skyNow(place: Place, at: Date): SkyNow {
   const date = civilDate(place.timeZone, ms);
   assertDate(date, 'at');
   const observer = observerAt(place);
+  const events = sunEvents(at, new Date(ms + 48 * HOUR), observer);
+  const levels = Object.fromEntries(SUN_LEVELS.map(({ level, degrees, rise, set }) => [level, upOrDown(at, events, rise, set, () =>
+    degrees === null ? sunIsUp(at, observer) : sunAltitude(at, observer) > degrees)])) as Record<Level, UpOrDown>;
   return {
     date,
-    sun: upOrDown(at, sunEvents(at, new Date(ms + 48 * HOUR), observer), () => sunIsUp(at, observer)),
-    moon: upOrDown(at, moonEvents(at, new Date(ms + 48 * HOUR), observer), () => moonIsUp(at, observer)),
+    sun: levels.horizon,
+    levels,
+    moon: upOrDown(at, moonEvents(at, new Date(ms + 48 * HOUR), observer), 'rise', 'set', () => moonIsUp(at, observer)),
     night: currentNight(place, date, ms),
   };
 }
@@ -96,16 +102,18 @@ function currentNight(place: Place, today: CivilDate, at: number): Night {
   return nightOf(place, next);
 }
 
-function upOrDown(
+function upOrDown<Kind extends SunEventKind | MoonEventKind>(
   at: Date,
-  events: { time: Date; kind: SunEventKind | MoonEventKind }[],
+  events: { time: Date; kind: Kind }[],
+  rise: Kind,
+  set: Kind,
   isUpNow: () => boolean,
 ): UpOrDown {
-  const crossed = events.filter((e) => e.kind === 'rise' || e.kind === 'set');
+  const crossed = events.filter((e) => e.kind === rise || e.kind === set);
   const next = crossed.find((e) => e.time > at);
-  if (next) return { isUp: next.kind === 'set', until: next.time };
+  if (next) return { isUp: next.kind === set, until: next.time };
   // A crossing at `at` itself decides: on that instant the altitude test can go either way.
-  return { isUp: crossed[0] ? crossed[0].kind === 'rise' : isUpNow(), until: null };
+  return { isUp: crossed[0] ? crossed[0].kind === rise : isUpNow(), until: null };
 }
 
 /** From the date's solar noon to the next: the sun is lowest once in between. */

@@ -2,8 +2,9 @@
 // that begins that evening. Nothing is pending: the month is calculated when it is asked for.
 
 import { addDays, assertDate, civilDate, LAST_DATE } from '../civilTime';
-import type { Fix } from '../location';
+import { isEntered, type Spot } from '../location';
 import { skyDays, skyNow, type CivilDate, type Night, type SkyDay } from '../sky';
+import { bar, button } from './controls';
 import { moonDisk, smallDial } from './dial';
 import { chevron, downArrow } from './icons';
 import { sunTable } from './table';
@@ -30,32 +31,35 @@ export function moveMonth(date: CivilDate, by: -1 | 1): CivilDate | null {
 }
 
 /** Today's date at the place, or null when the clock is outside the years the sky covers. */
-export function todayAt(fix: Fix, now: number): CivilDate | null {
+export function todayAt(spot: Spot, now: number): CivilDate | null {
   try {
-    return skyNow(fix, new Date(now)).date;
+    return skyNow(spot, new Date(now)).date;
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     return null;
   }
 }
 
+const toToday = button({ action: 'today', icon: chevron(-1), label: 'Today' });
+
+const arrow = (by: -1 | 1, name: string) =>
+  button({ action: 'month', look: 'arrow', icon: chevron(by), name, data: { by: String(by) } });
+
 export function plannerFrame(): string {
   return `<div class="screen planner">
-<header><button type="button" class="back" data-action="today">${chevron(-1)}Today</button>
-<div class="months"><button type="button" class="arrow" data-action="month" data-by="-1" aria-label="Previous month">${chevron(-1)}</button>
-<div class="month"><h1 tabindex="-1" data-part="title"></h1><input type="date" min="1951-01-01" max="${LAST_DATE}" aria-label="Choose a date"></div>
-<button type="button" class="arrow" data-action="month" data-by="1" aria-label="Next month">${chevron(1)}</button></div></header>
+<header><div class="month"><h1 tabindex="-1" data-part="title"></h1><input type="date" min="1951-01-01" max="${LAST_DATE}" aria-label="Choose a date"></div></header>
 <div data-part="grid"></div>
 <div data-part="night"></div>
+${bar([`<div class="arrows">${arrow(-1, 'Previous month')}${arrow(1, 'Next month')}</div>`, toToday])}
 </div>`;
 }
 
 /** With the clock outside the years the sky covers there is no month to show or choose. */
 export function wrongClockFrame(): string {
   return `<div class="screen planner">
-<header><button type="button" class="back" data-action="today">${chevron(-1)}Today</button></header>
 <h1 class="unseen" tabindex="-1">Planner</h1>
 <p class="message">${OUT_OF_RANGE}</p>
+${bar([toToday])}
 </div>`;
 }
 
@@ -89,8 +93,8 @@ export function markDays(root: ParentNode, chosen: CivilDate, today: CivilDate):
   }
 }
 
-function nightDetail(fix: Fix, { night, daylight }: SkyDay, now: number): string {
-  const { timeZone } = fix;
+function nightDetail(spot: Spot, { night, daylight }: SkyDay, now: number): string {
+  const { timeZone } = spot;
   const zone = zoneFor(timeZone, night);
   const evening = night.date;
   const morning = addDays(evening, 1);
@@ -104,9 +108,10 @@ function nightDetail(fix: Fix, { night, daylight }: SkyDay, now: number): string
     ['Daylight', lengthText(totalMs(daylight))],
   ];
   return `<h2>Night of ${dateText(evening, { weekday: 'short', month: 'short', day: 'numeric' })}</h2>`
-    + `<div class="where"><p><span class="fact">At your location,</span> <span class="fact">${degreesText(fix.latitude, fix.longitude)}</span></p>`
-    + `<p>${factsHtml(fixFacts(fix, now, zone))}</p></div>`
-    + `<div class="facts-row">${moonDisk(night, fix.latitude)}<dl>${facts.map(([term, value]) => `<dt>${term}</dt> <dd>${value}</dd>`).join('')}</dl></div>`
+    // A typed place is never called where the phone is.
+    + `<div class="where"><p>${isEntered(spot) ? '<span class="fact">At</span>' : '<span class="fact">At your location,</span>'} <span class="fact">${degreesText(spot.latitude, spot.longitude)}</span></p>`
+    + `<p>${factsHtml(fixFacts(spot, now, zone))}</p></div>`
+    + `<div class="facts-row">${moonDisk(night, spot.latitude)}<dl>${facts.map(([term, value]) => `<dt>${term}</dt> <dd>${value}</dd>`).join('')}</dl></div>`
     + sunTable(night, [`${weekday(evening)} evening`, `${weekday(morning)} morning`], [evening, morning],
       (at, date) => ({ time: timeText(at, timeZone, zone, date) }));
 }
@@ -115,14 +120,14 @@ function nightDetail(fix: Fix, { night, daylight }: SkyDay, now: number): string
 let drawn = { key: '', days: [] as SkyDay[], grid: '' };
 
 /** `chosen` and the clock must both be within the years the sky covers. */
-export function plannerParts(fix: Fix, chosen: CivilDate, now: number): Record<string, string> {
+export function plannerParts(spot: Spot, chosen: CivilDate, now: number): Record<string, string> {
   const title = `<span>${dateText(chosen, { month: 'long', year: 'numeric' })}</span>${downArrow}`;
   const month = chosen.slice(0, 7);
-  const key = JSON.stringify([fix.latitude, fix.longitude, fix.timeZone, month]);
+  const key = JSON.stringify([spot.latitude, spot.longitude, spot.timeZone, month]);
   if (drawn.key !== key) {
     const [year, number] = month.split('-').map(Number) as [number, number];
-    const days = skyDays(fix, `${month}-01`, new Date(Date.UTC(year, number, 0)).getUTCDate());
-    drawn = { key, days, grid: grid(fix.timeZone, days) };
+    const days = skyDays(spot, `${month}-01`, new Date(Date.UTC(year, number, 0)).getUTCDate());
+    drawn = { key, days, grid: grid(spot.timeZone, days) };
   }
-  return { title, grid: drawn.grid, night: nightDetail(fix, drawn.days[Number(chosen.slice(8)) - 1]!, now) };
+  return { title, grid: drawn.grid, night: nightDetail(spot, drawn.days[Number(chosen.slice(8)) - 1]!, now) };
 }

@@ -1,7 +1,7 @@
 // Story 002, AC-17 to AC-19: choosing a night, any month, and the extremes.
 import {
   AC1, arrow, backToToday, chooseInPicker, day, expect, holds, kotzebue, lacks, longyearbyen, openPlanner, row,
-  screenText, setGps, shows, test, utqiagvik, visible, fixAt, yosemite, pixels, same,
+  screenText, shows, test, utqiagvik, answer, fixAt, yosemite, pixels, same,
 } from './app';
 import type { Locator, Page } from '@playwright/test';
 
@@ -182,13 +182,10 @@ test('AC-19: Kotzebue in March', async ({ open }) => { // AC-19
 });
 
 test('a new fix in the planner recalculates for the new place and keeps the chosen date', async ({ open }) => {
-  const page = await open({ at: AC1 });
+  const page = await open({ at: AC1, gps: { kind: 'wait' } });
   await openPlanner(page);
   await day(page, 'Oct 31').click();
-  await setGps(page, fixAt(yosemite));
-  await page.clock.setSystemTime(new Date('2026-10-20T17:30:00-07:00'));
-  await visible(page, true);
-  await page.clock.runFor(900);
+  await answer(page, 0, fixAt(yosemite));
   await expect.poll(async () => holds(await screenText(page), '11:20 PM') || holds(await screenText(page), '6:01 PM')).toBe(true);
-  await shows(page, 'Night of Sat, Oct 31');
+  await shows(page, 'Night of Sat, Oct 31', '37.750° N');
 });
