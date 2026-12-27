@@ -103,10 +103,10 @@ describe('a request for a fix', () => {
   const saved: Fix = { ...canyon, accuracyM: 5, fixedAt: new Date(0) };
   const here: Fix = { ...yosemite, accuracyM: 5, fixedAt: new Date(1) };
   test('that fails keeps the place on screen, even if it was never saved', () => {
-    expect(afterRequest(here, { state: 'saved', fix: saved, reason: 'timeout' })).toEqual({ fix: here, note: 'nofix' });
+    expect(afterRequest(here, { state: 'saved', fix: saved, reason: 'timeout' })).toEqual({ spot: here, note: 'nofix' });
   });
   test('that fails shows the saved place when none is on screen', () => {
-    expect(afterRequest(null, { state: 'saved', fix: saved, reason: 'denied' })).toEqual({ fix: saved, note: 'off' });
+    expect(afterRequest(null, { state: 'saved', fix: saved, reason: 'denied' })).toEqual({ spot: saved, note: 'off' });
   });
 });
 
@@ -140,7 +140,7 @@ describe('Today', () => {
   });
   const middle = (at: Place, iso: string) => {
     const found = sky(at, iso);
-    return center(found, ms(iso), at.timeZone, zoneFor(at.timeZone, found.night));
+    return center(found, ms(iso), at.timeZone, zoneFor(at.timeZone, found.night), 'horizon');
   };
   test('drops the word Sunset on the night the clocks change', () => {
     expect(middle(yosemite, '2026-10-31T17:00:00-07:00')).toEqual(['Daylight left', '1h 1m', '6:01 PM PDT']);
@@ -158,12 +158,12 @@ describe('Today', () => {
   test('says there is no sunrise in polar night', () => {
     const now = '2026-12-21T12:00:00-09:00';
     const found = sky(utqiagvik, now);
-    expect(center(found, ms(now), utqiagvik.timeZone, zoneFor(utqiagvik.timeZone, found.night)))
+    expect(center(found, ms(now), utqiagvik.timeZone, zoneFor(utqiagvik.timeZone, found.night), 'horizon'))
       .toEqual(['Sun is down', 'No sunrise', 'in the next 48 hours']);
   });
   test('says the clock is wrong outside the years the sky covers', () => {
     const fix: Fix = { ...canyon, accuracyM: 5, fixedAt: new Date(0) };
-    expect(todayParts(fix, ms('2101-06-01T00:00:00Z'), null).dial).toContain("Check the phone's clock");
+    expect(todayParts(fix, ms('2101-06-01T00:00:00Z'), null, 'horizon').dial).toContain("Check the phone's clock");
   });
 });
 
@@ -222,5 +222,24 @@ describe('the dial focus', () => {
     if (crossed.state !== 'crosses') throw new Error('no full dark');
     const apart = angle(crossed.rises.at(-1)!.getTime()) - angle(crossed.sets[0]!.getTime());
     expect((dawn!.angle - dusk!.angle + 360) % 360).toBeGreaterThan((apart + 360) % 360);
+  });
+
+  test('keeps each rim time on its own side on a day of under an hour', () => {
+    const { night } = sky(place(71.291, -156.789, 'America/Anchorage'), '2026-01-22T13:40:00-09:00');
+    const angle = dialAngle('America/Anchorage', night);
+    const crossed = night.sun.horizon;
+    if (crossed.state !== 'crosses') throw new Error('no short day');
+    const signed = (a: number, b: number) => ((b - a + 540) % 360) - 180;
+    const before = signed(angle(crossed.sets[0]!.getTime()), angle(crossed.rises.at(-1)!.getTime()));
+    const [dusk, dawn] = rimTimes('America/Anchorage', night, 'horizon');
+    const after = signed(dusk!.angle, dawn!.angle);
+    expect(Math.sign(after)).toBe(Math.sign(before));
+    expect(Math.abs(after)).toBeGreaterThan(Math.abs(before));
+  });
+
+  test('says in the spoken name that there is no dusk and no dawn', () => {
+    const at = place(71.3, -156.8, 'America/Anchorage');
+    const spot: Fix = { ...at, accuracyM: 5, fixedAt: new Date('2026-06-21T12:00:00-08:00') };
+    expect(todayParts(spot, spot.fixedAt.getTime(), null, 'civil').dial).toContain('No dusk, no dawn,');
   });
 });

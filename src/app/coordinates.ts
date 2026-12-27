@@ -16,12 +16,14 @@ interface Part { value: string; mark: string }
 /** One of the pair: its numbers, degrees first, and its letter if it has one. */
 interface Group { letter: string; parts: Part[] }
 
-const TOKEN = /\s*(?:(-?(?:\d+(?:\.\d*)?|\.\d+))\s*([°'"]?)|([NSEW])|(,))\s*/y;
+// A number may not run into another, or `36.1.5` would read as two.
+const TOKEN = /\s*(?:(-?(?:\d+(?:\.\d*)?|\.\d+))(?![\d.])\s*([°'"]?)|([NSEW])|(,))\s*/y;
 
 /** The two groups, parted by their letters, else by the comma, else in half. */
 function groups(text: string): [Group, Group] | null {
-  const clean = text.toUpperCase().replace(/[‘’′]/g, "'").replace(/[“”″]/g, '"').replace(/−/g, '-')
-    .trim().replace(/^\(([^()]*)\)$/, '$1').trim();
+  // A phone's keyboard offers look-alikes of the degree sign, and a paste may end its sentence.
+  const clean = text.toUpperCase().replace(/[º˚]/g, '°').replace(/[‘’′]/g, "'").replace(/''|[“”″]/g, '"')
+    .replace(/−/g, '-').replace(/;/g, ',').trim().replace(/\.$/, '').replace(/^\(([^()]*)\)$/, '$1').trim();
   const numbers: Part[] = [];
   const letters: { letter: string; before: number }[] = [];
   const commas: number[] = []; // how many numbers each follows

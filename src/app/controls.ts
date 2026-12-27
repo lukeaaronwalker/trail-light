@@ -58,13 +58,14 @@ export const toggle = ({ name, label, about = '', on }: { name: string; label: s
  * A labeled control with room under it for what was read and what is wrong. `control` is given the
  * attributes that tie it to both.
  */
-export function field({ name, label, control }: {
+export function field({ name, label, control, hint = '' }: {
   name: string;
   label: string;
+  hint?: string;
   control: (attributes: string) => string;
 }): string {
   return `<div class="field"><label for="${name}">${label}</label>${control(`id="${name}" name="${name}" aria-describedby="${name}-hint ${name}-error"`)}`
-    + `<p class="hint" id="${name}-hint" aria-live="polite"></p><p class="error" id="${name}-error"></p></div>`;
+    + `<p class="hint" id="${name}-hint" aria-live="polite">${hint}</p><p class="error" id="${name}-error"></p></div>`;
 }
 
 /** Writes a field's hint or error; an empty one takes no room. */

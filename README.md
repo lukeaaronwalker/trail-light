@@ -10,7 +10,8 @@ coordinates you type in.
 ## Use it
 
 - **GPS** is asked when the app opens and when you tap `Update GPS`, never on returning to it.
-  Settings can turn off the first.
+  Settings can turn off the first. A request still unanswered when you leave is asked again when you
+  come back.
 - **Coordinates:** tap the location at the top of Today. Latitude and longitude in decimal degrees,
   degrees and minutes, or degrees, minutes and seconds, with the time zone there. A typed place stays,
   tagged `Entered by hand`, until you tap `Update GPS`.

@@ -4,7 +4,7 @@
 
 import { startOfDay, addDays } from '../civilTime';
 import { above, type Interval, type Level, type Night } from '../sky';
-import { levelNames } from './table';
+import { levelNames, missingNames } from './table';
 import { clockText, shownMinute, type Zone, timeText } from './words';
 
 const HOUR = 3_600_000;
@@ -113,7 +113,7 @@ function collide(a: { angle: number; words: string }, b: { angle: number; words:
   return p.left < q.right && q.left < p.right && Math.abs(p.y - q.y) < 19;
 }
 
-/** The focus's dusk and dawn round the rim, moved apart, dusk back and dawn on, until both read. */
+/** The focus's dusk and dawn round the rim, each moved away from the other until both read. */
 export function rimTimes(timeZone: string, night: Night, focus: Level): { angle: number; words: string }[] {
   const angle = dialAngle(timeZone, night);
   const crossed = night.sun[focus];
@@ -123,9 +123,11 @@ export function rimTimes(timeZone: string, night: Night, focus: Level): { angle:
   }));
   const [dusk, dawn] = rim;
   if (dusk && dawn) {
+    // Which way round dawn lies of dusk: on a very short day it is just behind, not ahead.
+    const way = ((dawn.angle - dusk.angle + 540) % 360) - 180 < 0 ? -1 : 1;
     for (let step = 0; step < 90 && collide(dusk, dawn); step++) {
-      dusk.angle -= 1;
-      dawn.angle += 1;
+      dusk.angle -= way;
+      dawn.angle += way;
     }
   }
   return rim.filter((label) => label !== undefined);
@@ -136,7 +138,7 @@ export const moonWidth = (illuminated: number): number => 6 + 8 * illuminated;
 
 export function dial(
   timeZone: string, night: Night, sun: { isUp: boolean; until: Date | null }, now: number, zone: Zone,
-  focus: Level = 'horizon',
+  focus: Level,
 ): string {
   const angle = dialAngle(timeZone, night);
   const ring = (arc: Arc, look: string, width = 28) => stroke(175, 124, width, arc, look);
@@ -180,9 +182,10 @@ export function dial(
   const dusk = crossed.state === 'crosses' ? crossed.sets[0] : undefined;
   const dawn = crossed.state === 'crosses' ? crossed.rises.at(-1) : undefined;
   const level = levelNames(focus);
+  const [noDusk, noDawn] = missingNames(focus);
   const names = [
-    dusk ? `${level.dusk} ${times(dusk)}` : `No ${level.dusk.toLowerCase()}`,
-    dawn ? `${level.dawn.toLowerCase()} ${times(dawn)}` : `no ${level.dawn.toLowerCase()}`,
+    dusk ? `${level.dusk} ${times(dusk)}` : `No ${noDusk}`,
+    dawn ? `${level.dawn.toLowerCase()} ${times(dawn)}` : `no ${noDawn}`,
     night.moonlit.length
       ? `moonlight ${night.moonlit.map((i) => `${times(i.start)} to ${times(i.end)}`).join(' and ')}`
       : 'no moonlight',

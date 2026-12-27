@@ -280,6 +280,11 @@ No source beyond story 001's. One place is kept, as now, and the latest replaces
 - **Test data:** the pre-push check refuses degrees, minutes and seconds written with single spaces or none, so examples
   use two spaces, and a test of the closed-up form must build its text.
 
+2026-12-27, PM:
+- **A prefilled time zone belongs to the prefilled coordinates.** When a reopened form's coordinates come to read as another
+  place, the zone returns to unchosen, so that nothing is preselected for a new place; a zone picked after that edit stays.
+  The same place, also written differently, keeps its zone. (AC-8, AC-9)
+
 ## Questions
 
 None.

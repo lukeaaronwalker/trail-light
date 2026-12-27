@@ -25,7 +25,7 @@ const standalone = window.matchMedia('(display-mode: standalone)').matches
   || (navigator as { standalone?: boolean }).standalone === true;
 const version = document.querySelector<HTMLMetaElement>('meta[name=version]')?.content || 'dev';
 
-let fix: Spot | null = savedFix(storage);
+let spot: Spot | null = savedFix(storage);
 const preferences = loadPreferences(storage);
 const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 let screen: Screen = 'home';
@@ -40,7 +40,7 @@ let shown = ''; // which screen's frame is in the page
 let parts: Record<string, string> = {};
 
 function applyTheme(): void {
-  const theme = themeFor(preferences.appearance, fix, Date.now(), systemDark.matches);
+  const theme = themeFor(preferences.appearance, spot, Date.now(), systemDark.matches);
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'dark' ? '#05090D' : '#F3F6F8');
 }
@@ -65,31 +65,31 @@ function applyHand(): void {
 
 function render(): void {
   applyTheme();
-  const today = screen === 'planner' && fix ? todayAt(fix, Date.now()) : null;
+  const today = screen === 'planner' && spot ? todayAt(spot, Date.now()) : null;
   if (today) chosen ||= today;
   const frame = screen !== 'home' ? (screen === 'planner' && !today ? 'planner wrong' : screen)
-    : fix ? 'today' : `locate ${finding ? 'finding' : failure ?? 'first'}`;
+    : spot ? 'today' : `locate ${finding ? 'finding' : failure ?? 'first'}`;
   const moved = frame !== shown;
   if (moved) {
     shown = frame;
     parts = {};
     if (screen === 'settings') app.innerHTML = settingsScreen(preferences, offlineReady, version);
-    else if (screen === 'enter') app.innerHTML = enterScreen(fix, Date.now(), phoneZone());
+    else if (screen === 'enter') app.innerHTML = enterScreen(spot, Date.now(), phoneZone());
     else if (screen === 'planner') app.innerHTML = today ? plannerFrame() : wrongClockFrame();
-    else if (fix) app.innerHTML = todayFrame();
+    else if (spot) app.innerHTML = todayFrame();
     else app.innerHTML = locationScreen(finding ? 'finding' : failure ?? 'first', standalone);
   }
   if (screen === 'settings') fill({ offline: offlineText(offlineReady) });
-  else if (screen === 'planner' && fix && today) {
-    fill(plannerParts(fix, chosen, Date.now()));
+  else if (screen === 'planner' && spot && today) {
+    fill(plannerParts(spot, chosen, Date.now()));
     markDays(app, chosen, today);
     const input = app.querySelector<HTMLInputElement>('input[type=date]')!;
     if (input !== document.activeElement) input.value = chosen;
     for (const arrow of app.querySelectorAll<HTMLButtonElement>('.arrow')) {
       arrow.disabled = !moveMonth(chosen, Number(arrow.dataset.by) as -1 | 1);
     }
-  } else if (screen === 'home' && fix) {
-    fill(todayParts(fix, Date.now(), note, preferences.focus));
+  } else if (screen === 'home' && spot) {
+    fill(todayParts(spot, Date.now(), note, preferences.focus));
     // Not `disabled`, which would drop the button's focus.
     app.querySelector('[data-action=locate]')!.setAttribute('aria-disabled', String(finding));
   }
@@ -128,26 +128,26 @@ async function findFix(): Promise<void> {
     signal: request.signal,
   });
   finding = false;
-  ({ fix, note } = afterRequest(fix, found));
+  ({ spot, note } = afterRequest(spot, found));
   failure = found.state === 'current' ? null : found.reason;
   if (found.state === 'current') void navigator.storage?.persist?.(); // ask not to be evicted
   render();
 }
 
 /** A typed place takes over at once, so an answer still on its way is dropped. */
-function showEntered(spot: Spot): void {
+function showEntered(entered: Spot): void {
   request?.abort();
   finding = false;
   failure = null;
-  fix = spot;
-  note = saveSpot(storage, spot) ? null : 'unsaved';
+  spot = entered;
+  note = saveSpot(storage, entered) ? null : 'unsaved';
   show('home');
 }
 
 app.addEventListener('submit', (event) => {
   event.preventDefault();
-  const spot = submitPlace(event.target as HTMLFormElement, Date.now());
-  if (spot) showEntered(spot);
+  const entered = submitPlace(event.target as HTMLFormElement, Date.now());
+  if (entered) showEntered(entered);
 });
 
 app.addEventListener('input', (event) => {
@@ -173,7 +173,7 @@ app.addEventListener('click', (event) => {
   else if (action === 'settings') show('settings');
   else if (action === 'today') show('home');
   else if (action === 'enter') show('enter');
-  else if (action === 'planner' && fix) {
+  else if (action === 'planner' && spot) {
     chosen = ''; // today, once the planner knows it
     show('planner');
   } else if (action === 'month') {
@@ -248,7 +248,7 @@ try {
   sessionStorage.removeItem(RESUME_KEY);
   unanswered = kept?.finding === true;
   if (kept?.screen === 'settings') screen = 'settings';
-  else if (kept?.screen === 'planner' && fix && isPlannable(kept.chosen)) {
+  else if (kept?.screen === 'planner' && spot && isPlannable(kept.chosen)) {
     screen = 'planner';
     chosen = kept.chosen;
   }
@@ -259,4 +259,4 @@ render();
 tick();
 void checkOffline();
 // A typed place stays until Update GPS is tapped.
-if (unanswered || (fix && !isEntered(fix) && preferences.findOnOpen === 'on')) void findFix();
+if (unanswered || (spot && !isEntered(spot) && preferences.findOnOpen === 'on')) void findFix();

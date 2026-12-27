@@ -27,6 +27,12 @@ export function zoneChoices(now: number, phoneZone: string): { zone: string; lab
 /** To more places than any source gives, so only the arithmetic's noise is lost. */
 const plain = (degrees: number) => String(Number(degrees.toFixed(10)));
 
+/** What reading the text says under its field. */
+function readsAs(text: string): string {
+  const read = readCoordinates(text);
+  return 'error' in read ? '' : `Reads as ${degreesText(read.latitude, read.longitude)}`;
+}
+
 /** Empty, unless the place on screen was typed in: then it can be corrected. */
 export function enterScreen(spot: Spot | null, now: number, phoneZone: string): string {
   const entered = spot && isEntered(spot) ? spot : null;
@@ -42,7 +48,7 @@ export function enterScreen(spot: Spot | null, now: number, phoneZone: string): 
   return `<form class="screen enter" novalidate>
 <h1 tabindex="-1">Enter coordinates</h1>
 ${field({
-    name: 'coordinates', label: 'Latitude, longitude',
+    name: 'coordinates', label: 'Latitude, longitude', hint: readsAs(value),
     control: (a) => `<input type="text" ${a} value="${value}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">`,
   })}
 ${field({
@@ -56,12 +62,35 @@ ${bar([button({ action: 'submit', kind: 'filled', label: 'Show this place' }), b
 const value = (form: HTMLFormElement, name: string) =>
   form.querySelector<HTMLInputElement | HTMLSelectElement>(`#${name}`)!.value;
 
+/** Whether two texts name different places; false while either can't be read. */
+export function elsewhere(prefilled: string, typed: string): boolean | null {
+  const [a, b] = [readCoordinates(prefilled), readCoordinates(typed)];
+  if ('error' in a || 'error' in b) return null;
+  return plain(a.latitude) !== plain(b.latitude) || plain(a.longitude) !== plain(b.longitude);
+}
+
+/**
+ * The zone once the coordinates are edited. A prefilled zone belongs to the prefilled place: moving
+ * away unchooses it, and coming back restores it unless another has been picked since.
+ */
+export function zoneAfterEdit(wasElsewhere: boolean, isElsewhere: boolean, zone: string, prefilled: string): string {
+  if (!wasElsewhere && isElsewhere) return '';
+  if (wasElsewhere && !isElsewhere && !zone) return prefilled;
+  return zone;
+}
+
 export function coordinatesEdited(form: HTMLFormElement): void {
-  const read = readCoordinates(value(form, 'coordinates'));
-  note(form, 'coordinates', 'hint', 'error' in read ? '' : `Reads as ${degreesText(read.latitude, read.longitude)}`);
+  const input = form.querySelector<HTMLInputElement>('#coordinates')!;
+  const list = form.querySelector<HTMLSelectElement>('#zone')!;
+  note(form, 'coordinates', 'hint', readsAs(input.value));
   note(form, 'coordinates', 'error', '');
   // With a zone chosen, its message can only be a misfit, and the mistake may be in this field.
-  if (value(form, 'zone')) note(form, 'zone', 'error', '');
+  if (list.value) note(form, 'zone', 'error', '');
+  const is = elsewhere(input.defaultValue, input.value);
+  if (is === null) return; // half-typed text says nothing about where
+  const prefilled = [...list.options].find((option) => option.defaultSelected)?.value ?? '';
+  list.value = zoneAfterEdit(form.dataset.elsewhere === 'true', is, list.value, prefilled);
+  form.dataset.elsewhere = String(is);
 }
 
 export const zoneEdited = (form: HTMLFormElement): void => note(form, 'zone', 'error', '');

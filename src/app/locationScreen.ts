@@ -1,4 +1,4 @@
-// What stands in for Today until there is a fix.
+// What stands in for Today until there is a place.
 
 import type { FixFailure } from '../location';
 import { bar, button, settingsButton } from './controls';

@@ -30,6 +30,10 @@ export const LEVELS = [
 
 export const levelNames = (level: Level) => LEVELS.find((row) => row.level === level)!;
 
+/** What is said to be missing where a level isn't crossed: a twilight's events have no short names. */
+export const missingNames = (level: Level): [string, string] =>
+  (level === 'horizon' ? ['sunset', 'sunrise'] : ['dusk', 'dawn']);
+
 const cellHtml = ({ time, note }: Cell) => `<td><b>${time}</b>${note ? `<small>${note}</small>` : ''}</td>`;
 
 /** `cell` words one time, which belongs to the evening's date or the morning's. */

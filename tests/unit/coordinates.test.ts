@@ -2,6 +2,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { readCoordinates, readPlace, zoneMisfit } from '../../src/app/coordinates';
+import { elsewhere, zoneAfterEdit } from '../../src/app/enterScreen';
 
 const now = Date.parse('2026-10-20T17:00:00-07:00');
 
@@ -40,5 +41,35 @@ describe('the zone fit', () => {
   test('is judged only once there is a longitude', () => {
     expect(readPlace('36.1', 'America/Phoenix', now)).toMatchObject({ zoneError: '' });
     expect(readPlace('36.1', '', now)).toMatchObject({ zoneError: 'Choose the time zone there.' });
+  });
+});
+
+describe('look-alike marks and run-together numbers', () => {
+  test.each(['36º 6.0\', -112˚ 6.0\'', "36 6' 0'', -112 6' 0''", '36.1; -112.1', '36.1, -112.1.', '(36.1, -112.1).'])(
+    'reads %s', (typed) => {
+      expect(readCoordinates(typed)).toEqual({ latitude: 36.1, longitude: -112.1 });
+    });
+  test.each(['36.1.5', '36.1.5, -112.1', '36.1 -112.1.5'])('refuses %s', (typed) => {
+    expect(readCoordinates(typed)).toHaveProperty('error');
+  });
+});
+
+describe('a reopened form and its zone', () => {
+  const kept = '44.27, -71.303';
+
+  test('knows the same place written differently, and says nothing of half-typed text', () => {
+    expect(elsewhere(kept, 'N 44.270 W 71.303')).toBe(false);
+    expect(elsewhere(kept, '36.1, -112.1')).toBe(true);
+    expect(elsewhere(kept, '36.1')).toBeNull();
+    expect(elsewhere('', '36.1, -112.1')).toBeNull(); // an empty form had nothing prefilled
+  });
+
+  test('unchooses it on moving away, keeps a later pick, and restores it on coming back', () => {
+    const zone = 'America/New_York';
+    expect(zoneAfterEdit(false, false, zone, zone)).toBe(zone);
+    expect(zoneAfterEdit(false, true, zone, zone)).toBe('');
+    expect(zoneAfterEdit(true, true, 'America/Phoenix', zone)).toBe('America/Phoenix');
+    expect(zoneAfterEdit(true, false, '', zone)).toBe(zone);
+    expect(zoneAfterEdit(true, false, 'America/Chicago', zone)).toBe('America/Chicago');
   });
 });

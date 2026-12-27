@@ -7,7 +7,7 @@ import { skyNow, type Crossings, type Level, type Night, type SkyNow } from '../
 import { dial, moonDisk } from './dial';
 import { bar, button, settingsButton } from './controls';
 import { pencil, pin, target } from './icons';
-import { LEVELS, levelNames, sunTable } from './table';
+import { LEVELS, levelNames, missingNames, sunTable } from './table';
 import {
   ageText, clockMinute, countdownText, degreesText, moonHeading, moonUpText, phaseText, shownMinute,
   timeText, weekday, zoneFor, type Zone,
@@ -35,11 +35,11 @@ ${bar([
 }
 
 /** The place to show once a request has answered, and what its line then adds. */
-export function afterRequest(current: Spot | null, found: Located): { fix: Spot | null; note: FixNote } {
-  if (found.state === 'current') return { fix: found.fix, note: found.saved ? null : 'unsaved' };
+export function afterRequest(current: Spot | null, found: Located): { spot: Spot | null; note: FixNote } {
+  if (found.state === 'current') return { spot: found.fix, note: found.saved ? null : 'unsaved' };
   // A failure never takes a place off the screen, even for a newer saved one.
   return {
-    fix: current ?? (found.state === 'saved' ? found.fix : null),
+    spot: current ?? (found.state === 'saved' ? found.fix : null),
     note: found.reason === 'denied' ? 'off' : 'nofix',
   };
 }
@@ -62,19 +62,19 @@ export function fixFacts(spot: Spot, now: number, zone: Zone | null): Fact[] {
   ];
 }
 
-function location(fix: Spot, now: number, zone: Zone | null, note: FixNote): string {
-  const facts = [...fixFacts(fix, now, zone), ...(note ? [{ html: NOTES[note] }] : [])];
-  return `${pin}<span><span>${degreesText(fix.latitude, fix.longitude)}</span> <span class="facts">${factsHtml(facts)}</span></span>${pencil}`;
+function location(spot: Spot, now: number, zone: Zone | null, note: FixNote): string {
+  const facts = [...fixFacts(spot, now, zone), ...(note ? [{ html: NOTES[note] }] : [])];
+  return `${pin}<span><span>${degreesText(spot.latitude, spot.longitude)}</span>${pencil} <span class="facts">${factsHtml(facts)}</span></span>`;
 }
 
 /** What the middle of the dial says, counting to the focus's next dusk or dawn. */
 export function center(
-  sky: SkyNow, now: number, timeZone: string, zone: Zone, focus: Level = 'horizon',
+  sky: SkyNow, now: number, timeZone: string, zone: Zone, focus: Level,
 ): [string, string, string] {
   const names = levelNames(focus);
   const { isUp, until } = sky.levels[focus];
   if (!until) {
-    const missing = focus === 'horizon' ? (isUp ? 'sunset' : 'sunrise') : (isUp ? 'dusk' : 'dawn');
+    const missing = missingNames(focus)[isUp ? 0 : 1];
     return [isUp ? names.above : names.below, `No ${missing}`, 'in the next 48 hours'];
   }
   const left = countdownText(until, now) ?? 'under 1m';
@@ -137,27 +137,27 @@ function table(night: Night, now: number, timeZone: string, zone: Zone): string 
 }
 
 /** The changing parts of Today, or null when the clock is outside the years the sky covers. */
-export function todayParts(fix: Spot, now: number, note: FixNote, focus: Level = 'horizon'): Record<string, string> {
+export function todayParts(spot: Spot, now: number, note: FixNote, focus: Level): Record<string, string> {
   const label = note === 'finding' ? 'Finding…' : 'Update GPS';
   let sky: SkyNow;
   try {
-    sky = skyNow(fix, new Date(now));
+    sky = skyNow(spot, new Date(now));
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    return { 'locate-label': label, location: location(fix, now, null, note), dial: `<p class="message">${OUT_OF_RANGE}</p>`, moon: '', times: '' };
+    return { 'locate-label': label, location: location(spot, now, null, note), dial: `<p class="message">${OUT_OF_RANGE}</p>`, moon: '', times: '' };
   }
   const { night } = sky;
-  const { timeZone } = fix;
+  const { timeZone } = spot;
   const zone = zoneFor(timeZone, night);
   const [above, big, below] = center(sky, now, timeZone, zone, focus);
   const none = big.startsWith('No ');
   const size = none ? 'words' : /\d\dh/.test(big) ? 'long' : '';
   return {
     'locate-label': label,
-    location: location(fix, now, zone, note),
+    location: location(spot, now, zone, note),
     dial: dial(timeZone, night, sky.sun, now, zone, focus)
       + `<div class="center"><span>${above}</span> <strong class="${size}">${big}</strong> <span${none ? ' class="span-of"' : ''}>${below}</span></div>`,
-    moon: `<div class="moon-row">${moonDisk(night, fix.latitude)}<div><h2>${moonHeading(night, now, timeZone, zone)}</h2>`
+    moon: `<div class="moon-row">${moonDisk(night, spot.latitude)}<div><h2>${moonHeading(night, now, timeZone, zone)}</h2>`
       + `<p>${phaseText(night)}</p><p>${moonUpText(night, timeZone, zone)}</p></div></div>`,
     times: showsList(sky, now) ? list(night, now, timeZone, zone) : table(night, now, timeZone, zone),
   };

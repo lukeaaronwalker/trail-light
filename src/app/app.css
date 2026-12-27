@@ -35,6 +35,8 @@ button:disabled { cursor: default; }
 h1:focus { outline: none; }
 h1, h2 { font-weight: 700; }
 h1, h2, p { text-wrap: balance; }
+/* The title of a screen that has one to read. */
+.ask h1, .settings h1, .enter h1 { font-size: 30px; line-height: 34px; }
 b, strong { font-weight: 700; }
 small { font-size: 14px; font-weight: 500; color: var(--sub); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -57,8 +59,9 @@ small { font-size: 14px; font-weight: 500; color: var(--sub); }
 .button[aria-disabled='true'] { cursor: default; }
 .sliders { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .target { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-/* Wide enough for either label, so it keeps its size. */
-.locate-button { width: 9.6em; padding: 0; }
+/* Wide enough for either label, so it keeps its size. It alone gives way on a narrower phone,
+   which keeps the bar's margins. */
+.locate-button { flex-shrink: 1; width: 9.6em; padding: 0; }
 
 /* Items run from the thumb's edge; the last of several sits at the far one. */
 .bar {
@@ -82,7 +85,7 @@ small { font-size: 14px; font-weight: 500; color: var(--sub); }
 .location strong { color: var(--ink); }
 .fact { display: inline-block; }
 .fact .old { background: var(--old); color: var(--old-text); border-radius: 4px; padding: 0 5px; font-weight: 700; display: inline-block; }
-.pencil { flex: none; width: 15px; height: 15px; margin: 2px 0 0 2px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pencil { width: 14px; height: 14px; margin-left: 6px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .pin { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 
 .dial { position: relative; width: 100%; max-width: 350px; aspect-ratio: 1; margin: 0 auto; display: grid; }
@@ -149,7 +152,6 @@ tbody td small { display: block; line-height: 17px; }
 .locate { gap: 24px; }
 .ornament { width: min(230px, 62vw); aspect-ratio: 1; border-radius: 50%; border: 22px solid var(--line); margin: auto auto 0; }
 .ask { display: flex; flex-direction: column; gap: 16px; margin-bottom: auto; }
-.ask h1 { font-size: 30px; line-height: 34px; }
 .ask p { font-size: 18px; line-height: 25px; }
 .ask .button { margin-top: 6px; }
 .home-note { padding-bottom: 8px; font-size: 14px; line-height: 20px; color: var(--sub); }
@@ -191,27 +193,25 @@ tbody td small { display: block; line-height: 17px; }
 
 /* Settings */
 .settings { gap: 24px; }
-.settings h1 { font-size: 30px; line-height: 34px; }
 fieldset { border: 0; }
 legend, .settings h2 { width: 100%; font-size: 14px; font-weight: 600; color: var(--sub); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.settings label { display: flex; align-items: center; gap: 18px; min-height: 60px; border-bottom: 1px solid var(--line); font-size: 18px; font-weight: 600; cursor: pointer; }
-.settings label:last-child { border-bottom: 0; }
-.settings .row { display: flex; }
-.settings .row label { flex: 1; border-bottom: 0; }
-.settings label small { display: block; }
-.settings input { appearance: none; flex: none; height: 24px; border: 2px solid var(--sub); }
-.settings input[type='radio'] { width: 24px; border-radius: 50%; }
-.settings input[type='radio']:checked { border: 8px solid var(--ink); }
-.settings .checkbox { justify-content: space-between; }
-.settings input[type='checkbox'] { width: 52px; height: 30px; border-radius: 15px; background: radial-gradient(circle at 13px, var(--sub) 9px, transparent 10px); }
-.settings input[type='checkbox']:checked { border-color: var(--ink); background: radial-gradient(circle at 35px, var(--bg) 9px, var(--ink) 10px); }
+.radio, .checkbox { display: flex; align-items: center; gap: 18px; min-height: 60px; border-bottom: 1px solid var(--line); font-size: 18px; font-weight: 600; cursor: pointer; }
+.radio:last-child, .checkbox:last-child { border-bottom: 0; }
+.checkbox { justify-content: space-between; }
+.choices.row { display: flex; }
+.choices.row .radio { flex: 1; border-bottom: 0; }
+.radio small, .checkbox small { display: block; }
+.radio input, .checkbox input { appearance: none; flex: none; height: 24px; border: 2px solid var(--sub); }
+.radio input { width: 24px; border-radius: 50%; }
+.radio input:checked { border: 8px solid var(--ink); }
+.checkbox input { width: 52px; height: 30px; border-radius: 15px; background: radial-gradient(circle at 13px, var(--sub) 9px, transparent 10px); }
+.checkbox input:checked { border-color: var(--ink); background: radial-gradient(circle at 35px, var(--bg) 9px, var(--ink) 10px); }
 .settings section p { padding-top: 14px; font-size: 17px; line-height: 23px; }
 .settings .version { padding-top: 0; color: var(--sub); }
 .settings .bar { margin-top: auto; }
 
 /* Enter coordinates */
 .enter { gap: 20px; }
-.enter h1 { font-size: 30px; line-height: 34px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 14px; font-weight: 600; color: var(--sub); }
 .field input, .field select { width: 100%; min-height: 48px; padding: 0 12px; border: 2px solid var(--sub); border-radius: 12px; background: var(--bg); font-size: 18px; }
