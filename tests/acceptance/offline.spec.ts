@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { extname, join, relative, resolve } from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import {
-  AC1, backToToday, expect, openPhone, openPlanner, screenText, settingsButton, shows, test, visible, type Phone,
+  AC1, answer, backToToday, chooseZone, coordinatesField, enterPlace, expect, findMe, fixAt, focusChoice, handChoice,
+  locationLine, openPhone, openPlanner, screenText, settingsButton, shows, test, totalAsks, updateGps, visible, yosemite,
+  zoneList, type Phone,
 } from './app';
 
 // Lets the context see the requests a service worker makes.
@@ -600,3 +602,84 @@ test('AC-26: installable, from a folder of a site', async ({ browser }) => { // 
   await context.close();
   await site.stop();
 });
+
+test('003 AC-13: a reload with no network keeps the place, the switch, the hand and the focus', async ({ browser }) => { // 003 AC-13
+  const site = await host(buildA);
+  const { page, context } = await phoneAt(browser, site);
+  await ready(page);
+  await backToToday(page).click();
+  await enterPlace(page, '37.75, -119.6', 'Pacific');
+  await openSettings(page);
+  await findMe(page).click();
+  await handChoice(page, 'Left').check();
+  await focusChoice(page, 'Full dark').check();
+  await settled(page);
+  await site.stop();
+  await context.setOffline(true);
+  await page.reload();
+  await shows(page, '37.750° N, 119.600° W', 'Entered by hand', 'Full dark in');
+  await openSettings(page);
+  await expect(findMe(page)).not.toBeChecked();
+  await expect(handChoice(page, 'Left')).toBeChecked();
+  await expect(focusChoice(page, 'Full dark')).toBeChecked();
+  expect(await page.evaluate(() => document.cookie), 'no cookie carries the place').toBe('');
+  await context.close();
+});
+
+/** A ready and open, B on the server and found by a return. */
+async function waitingVersion(browser: Browser, phone: Partial<Phone>, before: (page: Page) => Promise<void>) {
+  const site = await host(buildA);
+  const { page, context } = await phoneAt(browser, site, phone);
+  await ready(page);
+  await backToToday(page).click();
+  await settled(page);
+  await before(page);
+  await page.evaluate(() => { (window as any).__same = true; });
+  site.root = buildB;
+  site.hits.length = 0;
+  await visible(page, false);
+  await visible(page, true);
+  await newVersionIn(site, page);
+  return { site, page, context };
+}
+
+test('003 AC-12: a waiting version does not reload an open form', async ({ browser }) => { // 003 AC-12
+  const { site, page, context } = await waitingVersion(browser, {}, async (p) => {
+    await locationLine(p).click();
+    await coordinatesField(p).fill('37.75, -119.6');
+    await chooseZone(p, 'Pacific');
+  });
+  await visible(page, false);
+  await visible(page, true);
+  await page.waitForTimeout(700);
+  await page.clock.runFor(1000);
+  expect(await page.evaluate(() => (window as any).__same), 'not reloaded').toBe(true);
+  await expect(coordinatesField(page)).toHaveValue('37.75, -119.6');
+  expect(await zoneList(page).evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.text)).toMatch(/^Pacific, UTC/);
+  await context.close();
+  await site.stop();
+});
+
+for (const on of [true, false]) {
+  test(`003 AC-3: a return that reloads for a new version asks once in all, switch ${on ? 'on' : 'off'}`, async ({ browser }) => { // 003 AC-3
+    const { site, page, context } = await waitingVersion(browser, { gps: { kind: 'wait' } }, async (p) => {
+      if (!on) {
+        await openSettings(p);
+        await findMe(p).click();
+        await p.reload();
+        await updateGps(p).click();
+      }
+      await shows(p, 'finding you…');
+    });
+    const before = await totalAsks(page);
+    await visible(page, false);
+    await visible(page, true).catch(() => {});
+    await expect.poll(() => page.evaluate(() => (window as any).__release).catch(() => null), { timeout: 8000 }).toBe('b');
+    await page.waitForTimeout(500);
+    expect(await totalAsks(page) - before).toBe(1);
+    await answer(page, 0, fixAt(yosemite));
+    await shows(page, '37.750° N', 'GPS fix just now');
+    await context.close();
+    await site.stop();
+  });
+}

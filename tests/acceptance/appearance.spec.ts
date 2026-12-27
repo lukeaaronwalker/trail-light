@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import {
   AC1, appearance, asks, backToToday, chooseAppearance, day, dial, expect, hex, hours, looks, openPlanner, pickADate,
   pixels, same, settingsButton, shows, test, unavailable, utqiagvik, visible, type Rgb,
-  grandCanyon, yosemite, fiordland, type Spot,
+  grandCanyon, yosemite, fiordland, group, coordinatesField, locationLine, showThisPlace, type Spot,
 } from './app';
 
 test.describe.configure({ mode: 'parallel' });
@@ -13,7 +13,7 @@ const radio = (page: Page, name: string) => page.getByRole('radio', { name: new 
 test('AC-20: four choices, Time of day at first; a choice applies everywhere at once and is kept', async ({ open }) => { // AC-20
   const page = await open({ at: AC1, scheme: 'light' });
   await settingsButton(page).click();
-  await expect(page.getByRole('radio')).toHaveCount(4);
+  await expect(group(page, /Appearance/).getByRole('radio')).toHaveCount(4);
   await expect(radio(page, 'Time of day')).toBeChecked();
   await looks(page, 'light');
   await chooseAppearance(page, 'Dark');
@@ -194,6 +194,21 @@ for (const mode of ['Light', 'Dark'] as const) {
     expect.soft(await unreadable(page), 'today').toEqual([]);
     await openPlanner(page);
     expect.soft(await unreadable(page), 'planner').toEqual([]);
+  });
+
+  test(`003 AC-16: ${mode}: Enter coordinates and its messages are as readable`, async ({ open }) => { // 003 AC-16
+    const page = await open({ at: AC1 });
+    await settingsButton(page).click();
+    await chooseAppearance(page, mode);
+    await backToToday(page).click();
+    await locationLine(page).click();
+    await coordinatesField(page).fill('36.1, -112.1');
+    await shows(page, 'Reads as');
+    expect.soft(await unreadable(page), 'the form').toEqual([]);
+    await coordinatesField(page).fill('Grand Canyon');
+    await showThisPlace(page).click();
+    await shows(page, 'Enter latitude and longitude', 'Choose the time zone there.');
+    expect.soft(await unreadable(page), 'refused').toEqual([]);
   });
 }
 
@@ -462,6 +477,15 @@ test('AC-22: at 320 wide nothing is cut off or scrolls sideways', async ({ open 
   await shows(first, 'No GPS fix yet');
   await check(first, 'failed');
   await expect(pickADate(first)).toHaveCount(0);
+});
+
+test('003 AC-16: at 320 wide Enter coordinates is not cut off or scrolled sideways', async ({ open }) => { // 003 AC-16
+  const page = await open({ at: AC1, viewport: { width: 320, height: 568 } });
+  await locationLine(page).click();
+  await showThisPlace(page).click();
+  await shows(page, 'Choose the time zone there.');
+  const bad = [...(await overflow(page)).filter((b) => !/ tall in | scrolls down/.test(b)), ...await offScreen(page, false)];
+  expect(bad).toEqual([]);
 });
 
 test('AC-22: in dark every shade of the night stands out', async ({ open }) => { // AC-22
