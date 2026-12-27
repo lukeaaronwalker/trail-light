@@ -3,10 +3,10 @@
 // sea-level horizon; terrain and cloud are not considered.
 
 import {
-  greenwichSiderealTime, moonEvents, moonIllumination, moonPosition, searchMoonPhases, sunEvents,
+  greenwichSiderealTime, moonEvents, moonIllumination, searchMoonPhases, sunEvents,
   sunIsUp, sunPosition, sunTransits, type MoonEventKind, type Observer, type SunEventKind,
 } from '@openwaters/almanac';
-import { addDays, assertDate, assertPlace, civilDate, startOfDay } from './civilTime';
+import { addDays, assertDate, assertPlace, civilDate, LAST_DATE, startOfDay } from './civilTime';
 
 export type CivilDate = string; // 'YYYY-MM-DD', as <input type="date"> gives it
 export interface Place { latitude: number; longitude: number; timeZone: string }
@@ -32,9 +32,6 @@ export interface UpOrDown { isUp: boolean; until: Date | null } // null: no chan
 export interface SkyNow { date: CivilDate; sun: UpOrDown; moon: UpOrDown; night: Night }
 
 const HOUR = 3_600_000;
-const EARTH_RADIUS_KM = 6378.14;
-const MOON_RADIUS_KM = 1737.4;
-const REFRACTION_DEG = 34 / 60;
 const DEG = Math.PI / 180;
 
 const SUN_LEVELS = [
@@ -58,6 +55,9 @@ export function skyDays(place: Place, first: CivilDate, count: number): SkyDay[]
   assertDate(first, 'first');
   if (!Number.isInteger(count) || count < 1 || count > 366) {
     throw new RangeError(`count must be a whole number from 1 to 366, not ${count}`);
+  }
+  if (addDays(first, count - 1) > LAST_DATE) {
+    throw new RangeError(`count of ${count} from ${first} runs past ${LAST_DATE}`);
   }
   return Array.from({ length: count }, (_, i) => skyDay(place, addDays(first, i)));
 }
@@ -101,12 +101,11 @@ function upOrDown(
   events: { time: Date; kind: SunEventKind | MoonEventKind }[],
   isUpNow: () => boolean,
 ): UpOrDown {
-  // A second search can put the same crossing a few milliseconds away, so one within a second of
-  // `at` has happened.
-  const next = events.find(
-    (e) => (e.kind === 'rise' || e.kind === 'set') && e.time.getTime() > at.getTime() + 1000,
-  );
-  return next ? { isUp: next.kind === 'set', until: next.time } : { isUp: isUpNow(), until: null };
+  const crossed = events.filter((e) => e.kind === 'rise' || e.kind === 'set');
+  const next = crossed.find((e) => e.time > at);
+  if (next) return { isUp: next.kind === 'set', until: next.time };
+  // A crossing at `at` itself decides: on that instant the altitude test can go either way.
+  return { isUp: crossed[0] ? crossed[0].kind === 'rise' : isUpNow(), until: null };
 }
 
 /** From the date's solar noon to the next: the sun is lowest once in between. */
@@ -181,14 +180,10 @@ function sunAltitude(at: Date, observer: Observer): number {
   return altitude(at, observer, sunPosition(at));
 }
 
-/** Almanac's moonrise rule, upper limb on a refracted horizon, which it offers no function for. */
+/** Up if it sets next; a month always holds a crossing, even near the poles. */
 function moonIsUp(at: Date, observer: Observer): boolean {
-  const moon = moonPosition(at);
-  const geocentric = altitude(at, observer, moon);
-  // The Moon is near enough that standing on the surface lowers it by up to a degree.
-  const parallax = Math.asin(EARTH_RADIUS_KM / moon.distanceKm) / DEG * Math.cos(geocentric * DEG);
-  const semidiameter = Math.asin(MOON_RADIUS_KM / moon.distanceKm) / DEG;
-  return geocentric - parallax > -REFRACTION_DEG - semidiameter;
+  const month = new Date(at.getTime() + 30 * 24 * HOUR);
+  return moonEvents(new Date(at.getTime() + 1), month, observer)[0]?.kind === 'set';
 }
 
 /** The parts of a window with the body above the level. */

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { addDays, startOfDay } from '../../src/civilTime';
-import { skyDay, skyNow, type Crossings, type Interval, type Place } from '../../src/sky';
+import { skyDay, skyDays, skyNow, type Crossings, type Interval, type Place } from '../../src/sky';
 
 const at = (latitude: number, longitude: number, timeZone: string): Place =>
   ({ latitude, longitude, timeZone });
@@ -39,7 +39,7 @@ describe('civil days', () => {
     ['America/Los_Angeles', '2026-03-08', '2026-03-08T08:00Z', 23],
     ['America/Los_Angeles', '2026-11-01', '2026-11-01T07:00Z', 25],
     ['America/Santiago', '2026-09-06', '2026-09-06T04:00Z', 23], // 00:00 does not exist
-    ['America/Havana', '2026-11-01', '2026-11-01T04:00Z', 25], // 00:00 happens twice
+    ['America/Havana', '2025-11-02', '2025-11-02T04:00Z', 25], // 00:00 happens twice
     ['Pacific/Auckland', '2026-12-27', '2026-12-26T11:00Z', 24],
     ['Pacific/Kiritimati', '2026-06-01', '2026-05-31T10:00Z', 24],
   ])('%s %s starts at its first instant and lasts %s', (zone, date, start, hours) => {
@@ -126,7 +126,6 @@ describe('polar day and night', () => {
     expect(night.dark).toEqual([{ start: night.start, end: night.end }]);
   });
 
-  // Rise and set use the upper limb, the no-crossing state its own altitude test; they must agree.
   it('says a moon with no rise or set is where its neighbors leave it', () => {
     let checked = 0;
     for (let date = '2026-01-01'; date < '2027-01-01'; date = addDays(date, 1)) {
@@ -167,7 +166,24 @@ describe('now', () => {
   });
 });
 
+describe('a rise with no set for days', () => {
+  it.each([
+    ['moon', fairbanks, '2026-01-27T08:56-09:00'],
+    ['sun', utqiagvik, '2026-05-10T02:56-08:00'],
+  ] as const)('leaves the %s up at its own instant', (body, place, usno) => {
+    const before = skyNow(place, new Date(Date.parse(usno) - 3_600_000))[body];
+    expect(before.isUp).toBe(false);
+    near(before.until, usno);
+    expect(skyNow(place, before.until!)[body]).toEqual({ isUp: true, until: null });
+  });
+});
+
 describe('bad input', () => {
+  it('names count when a range runs past the last date', () => {
+    expect(() => skyDays(grandCanyon, '2099-12-30', 5)).toThrow(/^count /);
+    expect(skyDays(grandCanyon, '2099-12-30', 2)).toHaveLength(2);
+  });
+
   it.each(['latitude', 'longitude'] as const)('names %s', (name) => {
     expect(() => skyDay({ ...grandCanyon, [name]: Number.NaN }, '2026-10-20')).toThrow(RangeError);
     expect(() => skyDay({ ...grandCanyon, [name]: 181 }, '2026-10-20')).toThrow(name);

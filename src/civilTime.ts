@@ -6,7 +6,7 @@ import type { CivilDate, Place } from './sky';
 
 const HOUR = 3_600_000;
 const FIRST_DATE = '1951-01-01';
-const LAST_DATE = '2099-12-31';
+export const LAST_DATE = '2099-12-31';
 
 // Building a formatter costs far more than using one.
 const formatters = new Map<string, Intl.DateTimeFormat>();

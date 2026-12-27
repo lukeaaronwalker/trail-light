@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "tests/unit", "vitest.config.ts"]
+  "include": ["src", "tests"]
 }

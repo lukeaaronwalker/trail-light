@@ -40,28 +40,36 @@ export function locate(phone: {
   timeZone: () => string; // read when the fix arrives
 }): Promise<Located> {
   return new Promise((resolve) => {
+    const fail = (reason: FixFailure) => {
+      const fix = savedFix(phone.storage);
+      resolve(fix ? { state: 'saved', fix, reason } : { state: 'none', reason });
+    };
     phone.geolocation.getCurrentPosition(
       ({ coords, timestamp }) => {
+        let timeZone: string;
+        try {
+          timeZone = phone.timeZone();
+        } catch {
+          fail('unavailable'); // a position with no zone gives no local times
+          return;
+        }
         const fix: Fix = {
           latitude: coords.latitude,
           longitude: coords.longitude,
-          timeZone: phone.timeZone(),
+          timeZone,
           accuracyM: coords.accuracy,
           fixedAt: new Date(timestamp),
         };
         let saved = true;
         try {
+          assertPlace(fix); // an unusable fix must not replace a good one
           phone.storage.setItem(KEY, JSON.stringify(fix));
         } catch {
-          saved = false; // full or blocked storage still leaves a usable fix
+          saved = false;
         }
         resolve({ state: 'current', fix, saved });
       },
-      ({ code }) => {
-        const reason = FAILURES[code] ?? 'unavailable';
-        const fix = savedFix(phone.storage);
-        resolve(fix ? { state: 'saved', fix, reason } : { state: 'none', reason });
-      },
+      ({ code }) => fail(FAILURES[code] ?? 'unavailable'),
       OPTIONS,
     );
   });

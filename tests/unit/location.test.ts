@@ -36,6 +36,42 @@ describe('locate', () => {
     }
   });
 
+  it('asks for a precise fix, waits 30 seconds and takes one up to 10 minutes old', async () => {
+    let asked: PositionOptions | undefined;
+    const geolocation: Pick<Geolocation, 'getCurrentPosition'> = {
+      getCurrentPosition: (ok, fail, options) => {
+        asked = options;
+        answering.getCurrentPosition(ok, fail);
+      },
+    };
+    await locate({ geolocation, storage: memory(), timeZone: () => 'America/Phoenix' });
+    expect(asked).toEqual({ enableHighAccuracy: true, timeout: 30_000, maximumAge: 600_000 });
+  });
+
+  it.each([
+    ['an unknown zone', answering, 'Mars/Olympus'],
+    ['a latitude that is no number', {
+      getCurrentPosition: (ok: PositionCallback) =>
+        ok({ coords: { latitude: NaN, longitude: 0, accuracy: 25 }, timestamp } as GeolocationPosition),
+    }, 'America/Phoenix'],
+  ])('keeps the good fix when the new one has %s', async (_, geolocation, zone) => {
+    const storage = memory();
+    await locate({ geolocation: answering, storage, timeZone: () => 'America/Phoenix' });
+    const result = await locate({ geolocation, storage, timeZone: () => zone });
+    expect(result).toMatchObject({ state: 'current', saved: false });
+    expect(savedFix(storage)).toEqual(fix);
+  });
+
+  it('falls back as if unavailable when the zone cannot be read', async () => {
+    const storage = memory();
+    const timeZone = (): string => { throw new Error('no zone'); };
+    expect(await locate({ geolocation: answering, storage, timeZone }))
+      .toEqual({ state: 'none', reason: 'unavailable' });
+    await locate({ geolocation: answering, storage, timeZone: () => 'America/Phoenix' });
+    expect(await locate({ geolocation: answering, storage, timeZone }))
+      .toEqual({ state: 'saved', fix, reason: 'unavailable' });
+  });
+
   it('still answers when storage throws', async () => {
     const broken = {
       getItem: () => { throw new Error('blocked'); },
