@@ -18,7 +18,7 @@ opens in airplane mode; and if a time can't be misread, because its zone is alwa
 The clock, GPS and phone zone are faked in the browser. Places are story 001's, by name, and the
 expected times come from its USNO values. In expected text a sky time may differ by 1 minute, a length
 or countdown by 2 and a percentage by 2; everything else is exact. "Appearance" is the setting in AC-20.
-Changed after user testing and review (*Decisions, second round*): AC-2, 4, 5, 6, 7, 10, 14, 15, 17, 18, 19 and 22.
+Changed after user testing and review (*Decisions, second round*): AC-2, 4, 6, 7, 10, 14, 15, 17, 18, 19 and 22.
 
 ### Today
 
@@ -139,8 +139,7 @@ Sun, Oct 25` and `100% lit`.
 
 **AC-18 Any month.** The arrows move one month and keep the day of the month, or the month's last day if
 it is shorter. The month title carries a small down arrow; tapping it opens the phone's date picker, and
-choosing 2027-09-11 shows that
-night in September 2027. Before January 1951 and after December 2099 the arrow is disabled, and a
+choosing 2027-09-11 shows that night in September 2027. Before January 1951 and after December 2099 the arrow is disabled, and a
 date outside that range is ignored. `Today` returns to Today.
 
 **AC-19 Extremes in the planner.**
@@ -224,7 +223,7 @@ one, except a zone label too long for a line. The planner shows the same place, 
 | New fix while in the planner | The month and night are recalculated for the new place; the chosen date stays |
 | Phone moves to another zone | The place keeps its fix's zone until a new fix brings the new one |
 | A new version finished downloading | Used the next time the app is opened or returned to, never while it is being looked at |
-| Phone's clock outside 1951 to 2099 | `Can't work out the sky for this date. Check the phone's clock.` in place of Today and the planner; the planner's month title, arrows and picker are not shown, the way back and settings are |
+| Phone's clock outside 1951 to 2099 | `Can't work out the sky for this date. Check the phone's clock.` in place of Today and the planner; the planner's month title, arrows and picker are not shown, and `Today` stays |
 | No signal, mid-use | Nothing changes |
 
 Planner and settings hold no pending state: months are calculated on the tap.
@@ -306,8 +305,7 @@ none of it. What they add is only arithmetic on its instants:
 - Checks only a real iPhone can answer, done with Luke once it is deployed: first, whether iOS gives an installed
   web app its location at all (developers report denials on iOS 26 where Safari worked), and which name it is
   listed under in Location Services; then a cold GPS fix in airplane mode, whether iOS asks for location at
-  each launch, the status bar's color, opening after a restart in
-  airplane mode, and reading the dial in full sun.
+  each launch, the status bar's color, opening after a restart in airplane mode, and reading the dial in full sun.
 - Search by place name, maps, terrain, weather, notifications, widgets, other languages, 24-hour times.
 - A full-size dial for a planned night; the planner's small rings and table are the approved design.
 
@@ -346,37 +344,35 @@ Designer:
 - **Phase name added to the moon row:** Luke's first request asked for the phase.
 
 **Second round, 2026-12-27,** designer, settling user testing (U) and code review (R) of the first build. The
-texts and sizes
-are in the sections above.
+texts and sizes are in the sections above.
 - **U1, and R's note on 320 wide:** the countdown is smaller from 10 hours, the hand stops at the ring's edge,
-  and on a
-  clock-change night the center drops the word `Sunset`, which `Daylight left` already implies. (AC-7, 10, 22)
-- **U2:** the planner names the place, as `At your location`, and the fix's age. Another place is story 003. (AC-17)
+  and on a clock-change night the center drops the word `Sunset`, which `Daylight left` already implies.
+  (AC-7, 10, 22)
+- **U2:** the planner names the place, as `At your location`, and the fix's age. Another place is story 003.
+  (AC-17)
 - **U3:** the planner adds the moon's times, in Today's words. The rings of Sep 14 and 17 stay alike because
-  the nights
-  are: moonlight nearly all through both. The spare height goes to the day rows. (AC-17, 19)
+  the nights are: moonlight nearly all through both. The spare height goes to the day rows. (AC-17, 19)
 - **U4:** the planner uses Today's row names; `Dark ends` is `Full dark ends`; `Moonless dark` is `Without
-  moon`, so "full dark"
-  is the only dark in the tables and always means astronomical. The engine's definition is unchanged. (AC-2, 4,
-  17, 19)
-- **U5, R11:** a fix a day old, or dated in the future, is called old and tagged. A day, because a drive or a flight
-  fits in one, while a day's walk moves sunrise by a minute or two. (AC-15)
-- **U6:** the steps name both places the switch can be. Apple documents neither for installed web apps, and
-  forum reports
-  disagree. **Declined:** a way into the planner without a location, because there is no place to
+  moon`, so "full dark" is the only dark in the tables and always means astronomical. The engine's definition
+  is unchanged. (AC-2, 4, 17, 19)
+- **U5, R11:** a fix a day old, or dated in the future, is called old and tagged. A day, because a drive or a
+  flight fits in one, while a day's walk moves sunrise by a minute or two. (AC-15)
+- **U6:** the steps name both places the switch can be. I found no Apple page on installed web apps, and forum
+  reports disagree. **Declined:** a way into the planner without a location, because there is no place to
   calculate for until story 003 adds one. (AC-14)
-- **U7:** the line still takes three rows on the two change nights a year, but no longer breaks inside a phrase.
+- **U7:** the line still takes three rows on the two change nights a year, but no longer breaks inside a
+  phrase.
 - **U8:** moon times leave out stretches wholly in daylight, on both screens. (AC-4)
-- **U9 declined:** after midnight Today already shows the rest of the night in progress, so the planner opens on the
-  next one, the date the calendar marks as today. Its title names the evening.
-- **U10 declined:** the controls stay on top, as in the look Luke approved. The days, tapped most, are within reach.
+- **U9 declined:** after midnight Today already shows the rest of the night in progress, so the planner opens
+  on the next one, the date the calendar marks as today. Its title names the evening.
+- **U10 declined:** the controls stay on top, as in the look Luke approved. The days, tapped most, are within
+  reach.
 - **U11:** a down arrow marks the month title as a control. (AC-18)
 - **R7:** the thinnest arc is 6 units, which is 5.1 px at 320 wide. The widest is still 14. (AC-22)
 - **R9:** with a wrong clock the planner shows no month or arrows.
 - **R10:** the center adds the weekday from 24 hours up; under that, the countdown says which day. (AC-6)
 - **Accepted as built:** a planner day without moonlight is spoken as `No moonlight, N% lit`, and times are
-  rounded to the
-  nearest minute, as almanacs print them.
+  rounded to the nearest minute, as almanacs print them.
 
 ## Questions
 
