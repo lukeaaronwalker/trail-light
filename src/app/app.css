@@ -8,7 +8,7 @@
   color-scheme: dark;
   --bg: #05090D; --ink: #D5DEE5; --sub: #93A3AF; --line: #22313C;
   --left: #C79A1E; --left-edge: transparent; --day: #5A4A17;
-  --civil: #6588A0; --nautical: #3F6680; --astro: #24445A; --dark: #0F202D;
+  --civil: #8DB0C9; --nautical: #638CA8; --astro: #45697F; --dark: #2C4A60;
   --moon: #C9D4DB; --moon-passed: #3B4851; --moon-edge: transparent; --moon-small: #C9D4DB;
   --button: #1A2A36; --button-text: #D5DEE5; --shadow: #22313C;
   --old: #D5DEE5; --old-text: #05090D;
@@ -184,8 +184,32 @@ legend, .settings h2 { width: 100%; font-size: 14px; font-weight: 600; color: va
 .settings section p { padding-top: 14px; font-size: 17px; line-height: 23px; }
 .settings .version { padding-top: 0; color: var(--sub); }
 
+/* A phone on its side: the dial stays put on the left while everything else, if it must, scrolls. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .today {
+    --top: max(env(safe-area-inset-top), 12px);
+    --size: min(100dvh - var(--top) - max(env(safe-area-inset-bottom), 14px), 46vw);
+    max-width: 960px; padding-top: var(--top);
+    display: grid; grid-template-columns: var(--size) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: 24px;
+  }
+  .today > * { grid-column: 2; }
+  .today .dial {
+    grid-area: 1 / 1 / -1 / 2; align-self: start; position: sticky; top: var(--top);
+    max-width: none; container-type: inline-size;
+  }
+  .center { font-size: clamp(14px, 4.9cqw, 17px); }
+  .center strong { font-size: min(50px, 14.4cqw); }
+  .center strong.long { font-size: min(44px, 12.6cqw); }
+  .center strong.words { font-size: min(34px, 9.6cqw); }
+  .today .upcoming li { min-height: 32px; }
+  .today tbody tr { height: 37px; }
+  .today thead th { padding-left: 8px; }
+}
+
 @media (max-width: 350px) {
   .center { font-size: 15px; }
+}
+@media (max-width: 350px), (orientation: landscape) and (max-width: 600px) and (max-height: 500px) {
   thead th, tbody td { white-space: normal; }
   .upcoming small { display: block; line-height: 15px; }
   .screen { padding-left: 10px; padding-right: 10px; }

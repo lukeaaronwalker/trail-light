@@ -349,7 +349,7 @@ const CROWDED: [string, Spot, string, number][] = [
   ['before sunset on the change night', yosemite, '2026-10-31T17:00:00-07:00', hours(17)],
   ['in the small hours of the change night', yosemite, '2026-11-01T08:30:00Z', hours(1, 30)],
 ];
-for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 844, height: 390 }, { width: 667, height: 375 }]) {
   for (const [name, spot, at, degrees] of CROWDED) {
     test(`AC-22: at ${viewport.width}, ${name}: the dial's words are clear of the arc and hand`, async ({ open }) => { // AC-22
       const page = await open({ spot, at, viewport, scale: 3 });
@@ -463,6 +463,48 @@ test('AC-22: at 320 wide nothing is cut off or scrolls sideways', async ({ open 
   await check(first, 'failed');
   await expect(pickADate(first)).toHaveCount(0);
 });
+
+test('AC-22: in dark every shade of the night stands out', async ({ open }) => { // AC-22
+  const page = await open({ at: AC1 });
+  await settingsButton(page).click();
+  await chooseAppearance(page, 'Dark');
+  await backToToday(page).click();
+  await looks(page, 'dark');
+  const d = await dial(page);
+  // Dusk at Grand Canyon that evening: 17:46, 18:12, 18:42 and 19:11. The last point is off the ring.
+  const [civil, nautical, astronomical, dark, bg] = await d.colors(
+    [[hours(17, 59), 124], [hours(18, 27), 124], [hours(18, 57), 124], [hours(22), 124], [hours(22), 165]]);
+  const shades = [civil!, nautical!, astronomical!, dark!];
+  for (const [i, shade] of shades.entries()) {
+    expect.soft(ratio(shade, bg!), `shade ${i} on the background`).toBeGreaterThanOrEqual(2);
+    if (i > 0) expect.soft(ratio(shades[i - 1]!, shade), `shade ${i - 1} beside ${i}`).toBeGreaterThanOrEqual(1.5);
+  }
+});
+
+for (const [width, height, whole] of [[844, 390, true], [844, 340, false], [667, 375, false], [568, 320, false]] as const) {
+  test(`AC-27: on its side at ${width} × ${height} the times are beside the dial`, async ({ open }) => { // AC-27
+    for (const at of [AC1, '2026-10-20T21:30:00-07:00', '2026-11-01T01:30:00-07:00']) {
+      const page = await open({ at, viewport: { width, height } });
+      await shows(page, 'Pick a date');
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const all = [...await overflow(page), ...await offScreen(page, whole)];
+      expect.soft(whole ? all : all.filter((b) => !/ tall in /.test(b)), at).toEqual([]);
+
+      const before = await dial(page);
+      const times = (await page.locator('table, ul').boundingBox())!;
+      const [right] = before.point(270, 147);
+      expect.soft(times.x, 'the times start right of the dial').toBeGreaterThan(right);
+      expect.soft(before.point(180, 147)[1], 'top of the dial').toBeGreaterThanOrEqual(0);
+      expect.soft(before.point(0, 147)[1], 'bottom of the dial').toBeLessThanOrEqual(height);
+
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
+      const after = await dial(page);
+      expect.soft(after.point(0, 0)[1], 'the dial stays put').toBeCloseTo(before.point(0, 0)[1], 0);
+      const button = (await pickADate(page).boundingBox())!;
+      expect.soft(button.y + button.height, 'the button can be reached').toBeLessThanOrEqual(height);
+    }
+  });
+}
 
 /** Brightness at the left and right of the moon's disk, the drawing beside the moon heading. */
 async function diskSides(page: Page) {
