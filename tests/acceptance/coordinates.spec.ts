@@ -217,13 +217,21 @@ for (const [name, gps, ending] of [['unavailable', unavailable, 'no new fix'], [
   });
 }
 
-test("003 AC-9: reopening shows the entered place in decimal degrees and the phone's zone", async ({ open }) => { // 003 AC-9
+const chosenZone = (page: Page) => zoneList(page).evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.text.trim() ?? '');
+
+test("003 AC-9: reopening shows the entered place in decimal degrees and the first choice for its zone", async ({ open }) => { // 003 AC-9
   const page = await open(chicago);
   await enterPlace(page, `37${D}  45${M} N, 119${D}  36${M} W`, 'Pacific');
   await form(page);
   await expect(coordinatesField(page)).toHaveValue('37.75, -119.6');
-  const chosen = await zoneList(page).evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.text ?? '');
-  expect(chosen.trim()).toBe(COMMON[0]);
+  expect(await chosenZone(page)).toBe('Pacific, UTC−7');
+});
+
+test("003 AC-9: where the phone's entry and a common one share the place's zone, the phone's is chosen", async ({ open }) => { // 003 AC-9
+  const page = await open(chicago);
+  await enterPlace(page, '41.9, -87.6', 'Central');
+  await form(page);
+  expect(await chosenZone(page)).toBe(COMMON[0]);
 });
 
 test('003 AC-10: a GPS answer that arrives after a place was entered does not undo it', async ({ open }) => { // 003 AC-10
