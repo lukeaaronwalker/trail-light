@@ -1,6 +1,6 @@
 // Story 002, AC-13 to AC-16: first run, failures, a saved fix and storage that refuses.
 import {
-  AC1, answer, asks, chooseAppearance, denied, expect, fixAt, grandCanyon, lacks, looks, pickADate, settingsButton,
+  AC1, answer, asks, chooseAppearance, denied, expect, fixAt, grandCanyon, lacks, looks, plannerButton, settingsButton,
   shows, test, timedOut, unavailable, visible, yosemite, backToToday, setGps, hex, openPlanner,
 } from './app';
 
@@ -14,7 +14,7 @@ test('AC-13: first run waits for a tap before asking for location', async ({ ope
   await shows(page, 'Where are you?', 'Trail Light works out sun and moon times from your location. It stays on this phone.', HINT);
   await page.clock.runFor(2000);
   expect(await asks(page)).toBe(0);
-  await expect(pickADate(page)).toHaveCount(0);
+  await expect(plannerButton(page)).toHaveCount(0);
   await expect(settingsButton(page)).toBeVisible();
   await page.getByRole('button', { name: useMyLocation }).click();
   await shows(page, 'Finding you…', 'This can take 30 seconds.');
@@ -28,7 +28,7 @@ test('AC-13: settings is reachable before there is a fix, and gives no way to th
   const page = await open({ at: AC1, saved: false });
   await settingsButton(page).click();
   await shows(page, 'Settings', 'Appearance', 'Time of day');
-  await expect(pickADate(page)).toHaveCount(0);
+  await expect(plannerButton(page)).toHaveCount(0);
   await backToToday(page).click();
   await shows(page, 'Where are you?');
   expect(await asks(page)).toBe(0);
@@ -122,7 +122,7 @@ test('AC-16: storage that throws still opens, shows a fix and keeps Appearance u
   await looks(page, 'dark');
   await backToToday(page).click();
   await looks(page, 'dark');
-  await pickADate(page).click();
+  await plannerButton(page).click();
   await looks(page, 'dark');
   await visible(page, false);
   await visible(page, true);

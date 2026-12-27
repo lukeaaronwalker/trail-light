@@ -109,13 +109,18 @@ const PHASES: Record<PhaseName, string> = {
 export const percentLit = ({ phase }: Night): string => `${Math.round(phase.illuminated * 100)}% lit`;
 export const phaseText = (night: Night): string => `${PHASES[night.phase.name]}, ${percentLit(night)}`;
 
+/** A night's whole moonlight. `when` names the night in a sentence. */
+export function moonTotal(night: Night, when: string): string {
+  if (!night.dark.length) return `It doesn't get dark ${when}`;
+  const length = totalMs(night.moonlit);
+  return length ? `${lengthText(length)} of moonlight ${when}` : `No moonlight ${when}`;
+}
+
 /** How much moonlight is in question right now. */
 export function moonHeading(night: Night, now: number, timeZone: string, zone: Zone): string {
   const [dusk] = night.dark;
-  if (!dusk) return "It doesn't get dark tonight";
-  if (night.moonlit.length === 0) return 'No moonlight tonight';
   const minute = clockMinute(now);
-  if (minute < shownMinute(dusk.start)) return `${lengthText(totalMs(night.moonlit))} of moonlight tonight`;
+  if (!dusk || !night.moonlit.length || minute < shownMinute(dusk.start)) return moonTotal(night, 'tonight');
   const stretch = night.moonlit.find((i) => shownMinute(i.end) > minute);
   if (!stretch) return 'No more moonlight tonight';
   if (shownMinute(stretch.start) <= minute) {
@@ -126,7 +131,7 @@ export function moonHeading(night: Night, now: number, timeZone: string, zone: Z
 }
 
 /** When the moon is up within the night's window: the stretches that reach the dark, if any do. */
-export function moonUpText(night: Night, timeZone: string, zone: Zone): string {
+export function moonUpText(night: Night, timeZone: string, zone: Zone, when: string): string {
   const time = (at: Date) => timeText(at, timeZone, zone);
   const up = above(night.moon, night);
   const reachingDark = up.filter((u) => night.dark.some((d) => u.start < d.end && u.end > d.start));
@@ -137,7 +142,7 @@ export function moonUpText(night: Night, timeZone: string, zone: Zone): string {
     if (set) return `until ${time(end)}`;
     return rose ? `from ${time(start)}` : 'all night';
   });
-  return stretches.length ? `Up ${stretches.join(', then ')}` : "Doesn't rise tonight";
+  return stretches.length ? `Up ${stretches.join(', then ')}` : `Doesn't rise ${when}`;
 }
 
 const DAY_MINUTES = 24 * 60;

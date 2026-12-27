@@ -15,6 +15,8 @@ coordinates you type in.
 - **Coordinates:** tap the location at the top of Today. Latitude and longitude in decimal degrees,
   degrees and minutes, or degrees, minutes and seconds, with the time zone there. A typed place stays,
   tagged `Entered by hand`, until you tap `Update GPS`.
+- **Planner** shows any date: its morning, its evening, the daylight between them and the moon of the night that follows.
+  The `?` at the top explains the dial and what the times assume.
 - **Settings** also choose which thumb the buttons sit by and what the dial counts down to: sunset
   and sunrise, or civil, nautical or astronomical dusk and dawn.
 

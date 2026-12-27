@@ -2,14 +2,15 @@
 // The frame is built once; `todayParts` is what a new minute or a new fix replaces.
 
 import { civilDate, addDays } from '../civilTime';
-import { isEntered, type Located, type Spot } from '../location';
+import type { Located, Spot } from '../location';
 import { skyNow, type Crossings, type Level, type Night, type SkyNow } from '../sky';
-import { dial, moonDisk } from './dial';
+import { factsHtml, fixFacts, header, moonRow, OUT_OF_RANGE } from './blocks';
+import { dial } from './dial';
 import { bar, button, settingsButton } from './controls';
 import { pencil, pin, target } from './icons';
-import { LEVELS, levelNames, missingNames, sunTable } from './table';
+import { LEVELS, levelNames, missingNames, overnightTable } from './table';
 import {
-  ageText, clockMinute, countdownText, degreesText, moonHeading, moonUpText, phaseText, shownMinute,
+  clockMinute, countdownText, degreesText, moonHeading, shownMinute,
   timeText, weekday, zoneFor, type Zone,
 } from './words';
 
@@ -17,18 +18,16 @@ export type FixNote = 'finding' | 'off' | 'nofix' | 'unsaved' | null;
 
 const NOTES = { finding: 'finding you…', off: 'location is off', nofix: 'no new fix', unsaved: "can't be saved on this phone" };
 
-export const OUT_OF_RANGE = "Can't work out the sky for this date. Check the phone's clock.";
-
 export function todayFrame(): string {
   return `<div class="screen today">
 <h1 class="unseen" tabindex="-1">Today</h1>
-<header><button type="button" class="location" data-action="enter" data-part="location"></button></header>
+${header('<button type="button" class="location" data-action="enter" data-part="location"></button>')}
 <div class="dial" data-part="dial"></div>
 <div data-part="moon"></div>
-<div class="times"><div data-part="times"></div><p class="horizon">Times assume a flat horizon. Peaks hide the sun sooner.</p></div>
+<div class="times" data-part="times"></div>
 ${bar([
     button({ action: 'locate', kind: 'filled', look: 'locate-button', icon: target, label: '<span data-part="locate-label">Update GPS</span>' }),
-    button({ action: 'planner', label: 'Pick a date' }),
+    button({ action: 'planner', label: 'Planner' }),
     settingsButton,
   ])}
 </div>`;
@@ -42,24 +41,6 @@ export function afterRequest(current: Spot | null, found: Located): { spot: Spot
     spot: current ?? (found.state === 'saved' ? found.fix : null),
     note: found.reason === 'denied' ? 'off' : 'nofix',
   };
-}
-
-interface Fact { html: string; look?: string }
-
-/** Facts that a narrow line may part, though none is parted within unless it is too long alone. */
-export const factsHtml = (facts: Fact[]): string => facts.map(({ html, look }, i) => {
-  const body = look ? `<span class="${look}">${html}</span>` : html;
-  // The separator stays with the fact before it, so no line starts with one.
-  return `<span class="fact">${body}${i < facts.length - 1 ? ' ·' : ''}</span>`;
-}).join(' ');
-
-/** The zone, where there is one to name, and how old the fix is or that there was none. */
-export function fixFacts(spot: Spot, now: number, zone: Zone | null): Fact[] {
-  const age = isEntered(spot) ? { text: 'Entered by hand', old: true } : ageText(spot.fixedAt, now);
-  return [
-    ...(zone ? [{ html: `<strong>${zone.label}</strong>` }] : []),
-    { html: age.text, look: age.old ? 'old' : '' },
-  ];
 }
 
 function location(spot: Spot, now: number, zone: Zone | null, note: FixNote): string {
@@ -130,7 +111,7 @@ function table(night: Night, now: number, timeZone: string, zone: Zone): string 
   const evening = night.date;
   const morning = addDays(evening, 1);
   const head = civilDate(timeZone, now) === evening ? 'This evening' : `${weekday(evening)} evening`;
-  return sunTable(night, [head, `${weekday(morning)} morning`], [evening, morning], (at, date) => {
+  return overnightTable(night, [head, `${weekday(morning)} morning`], [evening, morning], (at, date) => {
     const left = countdownText(at, now);
     return { time: timeText(at, timeZone, zone, date), note: left === null ? 'passed' : `in ${left}` };
   });
@@ -157,8 +138,7 @@ export function todayParts(spot: Spot, now: number, note: FixNote, focus: Level)
     location: location(spot, now, zone, note),
     dial: dial(timeZone, night, sky.sun, now, zone, focus)
       + `<div class="center"><span>${above}</span> <strong class="${size}">${big}</strong> <span${none ? ' class="span-of"' : ''}>${below}</span></div>`,
-    moon: `<div class="moon-row">${moonDisk(night, spot.latitude)}<div><h2>${moonHeading(night, now, timeZone, zone)}</h2>`
-      + `<p>${phaseText(night)}</p><p>${moonUpText(night, timeZone, zone)}</p></div></div>`,
+    moon: moonRow({ night, spot, zone, heading: moonHeading(night, now, timeZone, zone), when: 'tonight' }),
     times: showsList(sky, now) ? list(night, now, timeZone, zone) : table(night, now, timeZone, zone),
   };
 }

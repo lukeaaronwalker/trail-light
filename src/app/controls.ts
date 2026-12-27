@@ -30,6 +30,9 @@ export const settingsButton = button({ action: 'settings', kind: 'icon', icon: s
 /** A screen's actions at its foot, given from the thumb's edge inward; CSS mirrors them by hand. */
 export const bar = (items: string[]): string => `<div class="bar">${items.join('')}</div>`;
 
+/** A titled part of a page that is read. */
+export const section = (title: string, body: string): string => `<section><h2>${title}</h2>${body}</section>`;
+
 /** A label with its input, and a line of small text that describes it. */
 function control(type: 'radio' | 'checkbox', name: string, value: string, label: string, about: string, checked: boolean): string {
   const id = `${name}-${value}`;

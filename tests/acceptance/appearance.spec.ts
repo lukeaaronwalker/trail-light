@@ -1,7 +1,7 @@
 // Story 002, AC-20 to AC-22: the four appearances, the sun's turn and readability.
 import type { Page } from '@playwright/test';
 import {
-  AC1, appearance, asks, backToToday, chooseAppearance, day, dial, expect, hex, hours, looks, openPlanner, pickADate,
+  AC1, appearance, asks, backToToday, chooseAppearance, day, dial, expect, helpButton, hex, hours, looks, openPlanner, plannerButton,
   pixels, same, settingsButton, shows, test, unavailable, utqiagvik, visible, type Rgb,
   grandCanyon, yosemite, fiordland, group, coordinatesField, locationLine, showThisPlace, type Spot,
 } from './app';
@@ -168,6 +168,9 @@ for (const mode of ['Light', 'Dark'] as const) {
     await check('today, by day');
     await openPlanner(page);
     await check('planner');
+    await helpButton(page).click();
+    await check('help');
+    await plannerButton(page).click();
     await backToToday(page).click();
     await page.clock.setSystemTime(new Date('2026-10-20T21:30:00-07:00'));
     await visible(page, true);
@@ -434,7 +437,7 @@ async function fits(page: Page, screen: string) {
 test('AC-22: at 390 × 844 Today and the planner fit without scrolling', async ({ open }) => { // AC-22
   for (const at of [AC1, '2026-10-20T21:30:00-07:00']) {
     const page = await open({ at });
-    await shows(page, 'Pick a date');
+    await shows(page, 'Update GPS');
     await fits(page, `today at ${at}`);
     await openPlanner(page);
     await fits(page, 'planner');
@@ -462,9 +465,10 @@ test('AC-22: at 320 wide nothing is cut off or scrolls sideways', async ({ open 
   };
   for (const at of [AC1, '2026-10-20T21:30:00-07:00', '2026-11-01T01:30:00-07:00']) {
     const page = await open({ at, viewport: narrow });
-    await shows(page, 'Pick a date');
+    await shows(page, 'Update GPS');
     await check(page, `today at ${at}`);
     await openPlanner(page);
+    await check(page, `planner on opening at ${at}`);
     await day(page, 'Oct 25').or(day(page, 'Nov 25')).first().click();
     await check(page, `planner at ${at}`);
     await backToToday(page).click();
@@ -476,7 +480,7 @@ test('AC-22: at 320 wide nothing is cut off or scrolls sideways', async ({ open 
   await first.getByRole('button', { name: 'Use my location' }).click();
   await shows(first, 'No GPS fix yet');
   await check(first, 'failed');
-  await expect(pickADate(first)).toHaveCount(0);
+  await expect(plannerButton(first)).toHaveCount(0);
 });
 
 test('003 AC-16: at 320 wide Enter coordinates is not cut off or scrolled sideways', async ({ open }) => { // 003 AC-16
@@ -509,7 +513,7 @@ for (const [width, height, whole] of [[844, 390, true], [844, 340, false], [667,
   test(`AC-27: on its side at ${width} × ${height} the times are beside the dial`, async ({ open }) => { // AC-27
     for (const at of [AC1, '2026-10-20T21:30:00-07:00', '2026-11-01T01:30:00-07:00']) {
       const page = await open({ at, viewport: { width, height } });
-      await shows(page, 'Pick a date');
+      await shows(page, 'Update GPS');
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       const all = [...await overflow(page), ...await offScreen(page, whole)];
       expect.soft(whole ? all : all.filter((b) => !/ tall in /.test(b)), at).toEqual([]);
@@ -524,7 +528,7 @@ for (const [width, height, whole] of [[844, 390, true], [844, 340, false], [667,
       await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
       const after = await dial(page);
       expect.soft(after.point(0, 0)[1], 'the dial stays put').toBeCloseTo(before.point(0, 0)[1], 0);
-      const button = (await pickADate(page).boundingBox())!;
+      const button = (await plannerButton(page).boundingBox())!;
       expect.soft(button.y + button.height, 'the button can be reached').toBeLessThanOrEqual(height);
     }
   });

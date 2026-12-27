@@ -1,5 +1,5 @@
-// What the sun and moon do at a place: by civil day, by night (solar noon to solar noon) and right
-// now. Pure functions of their arguments: no clock, no network, no device zone. Times are for a flat
+// What the sun and moon do at a place: by civil day, by daytime (solar midnight to solar midnight), by
+// night (solar noon to solar noon) and right now. Pure functions of their arguments: no clock, no network, no device zone. Times are for a flat
 // sea-level horizon; terrain and cloud are not considered.
 
 import {
@@ -20,7 +20,8 @@ export interface SkyWindow {
   sun: { horizon: Crossings; civil: Crossings; nautical: Crossings; astronomical: Crossings };
   moon: Crossings;
 }
-export interface SkyDay extends SkyWindow { daylight: Interval[]; night: Night }
+/** `daytime` holds the date's own morning and evening, even where the sun sets after midnight. */
+export interface SkyDay extends SkyWindow { daylight: Interval[]; daytime: SkyWindow; night: Night }
 export interface Night extends SkyWindow {
   dark: Interval[]; moonlit: Interval[];
   phase: { name: PhaseName; illuminated: number }; // 0 to 1
@@ -50,7 +51,14 @@ export function skyDay(place: Place, date: CivilDate): SkyDay {
     place, date,
     startOfDay(place.timeZone, date), startOfDay(place.timeZone, addDays(date, 1)),
   );
-  return { ...window, daylight: above(window.sun.horizon, window), night: nightOf(place, date) };
+  const night = nightOf(place, date);
+  const { start, end } = daytimeBounds(place, night.start);
+  return {
+    ...window,
+    daylight: above(window.sun.horizon, window),
+    daytime: skyWindow(place, date, start.getTime(), end.getTime()),
+    night,
+  };
 }
 
 export function skyDays(place: Place, first: CivilDate, count: number): SkyDay[] {
@@ -122,6 +130,14 @@ function nightBounds(place: Place, date: CivilDate): { start: Date; end: Date } 
   const [start, end] = sunTransits(new Date(from), new Date(from + 50 * HOUR), observerAt(place))
     .filter((t) => t.kind === 'upper');
   return { start: start!.time, end: end!.time }; // 50 hours always hold two solar noons
+}
+
+/** The solar midnights either side of a solar noon: the sun is highest once in between. */
+function daytimeBounds(place: Place, noon: Date): { start: Date; end: Date } {
+  const from = noon.getTime();
+  const [start, end] = sunTransits(new Date(from - 14 * HOUR), new Date(from + 14 * HOUR), observerAt(place))
+    .filter((t) => t.kind === 'lower');
+  return { start: start!.time, end: end!.time }; // each is within minutes of 12 hours from noon
 }
 
 function nightOf(place: Place, date: CivilDate): Night {

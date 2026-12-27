@@ -3,7 +3,7 @@
 // It draws the engine's intervals and finds no crossing of its own.
 
 import { startOfDay, addDays } from '../civilTime';
-import { above, type Interval, type Level, type Night } from '../sky';
+import { above, type Interval, type Level, type Night, type SkyDay, type SkyWindow } from '../sky';
 import { levelNames, missingNames } from './table';
 import { clockText, shownMinute, type Zone, timeText } from './words';
 
@@ -11,8 +11,8 @@ const HOUR = 3_600_000;
 
 export interface Arc { from: number; sweep: number } // degrees clockwise from the bottom
 
-/** Where an instant falls on the dial of one night. */
-export function dialAngle(timeZone: string, night: Night): (ms: number) => number {
+/** Where an instant falls on the dial of one night, or of the day before it. */
+export function dialAngle(timeZone: string, night: { date: string }): (ms: number) => number {
   const midnight = startOfDay(timeZone, addDays(night.date, 1));
   return (ms) => ((((ms - midnight) / HOUR) * 15) % 360 + 360) % 360;
 }
@@ -21,15 +21,15 @@ function arcOf(angle: (ms: number) => number, start: number, end: number): Arc {
   return { from: angle(start), sweep: Math.min(360, ((end - start) / HOUR) * 15) };
 }
 
-// A night's window is a few seconds either side of 24 hours. Intervals that run to its edge are
-// drawn past it, so no sliver of another color shows at noon.
+// A window is a few seconds either side of 24 hours. Intervals that run to its edge are drawn past it,
+// so no sliver of another color shows at noon or midnight.
 const SEAM = HOUR / 6;
 
-function levelArcs(angle: (ms: number) => number, night: Night, intervals: Interval[]): Arc[] {
+function levelArcs(angle: (ms: number) => number, window: Interval, intervals: Interval[]): Arc[] {
   return intervals.map(({ start, end }) => arcOf(
     angle,
-    start.getTime() - (start.getTime() === night.start.getTime() ? SEAM : 0),
-    end.getTime() + (end.getTime() === night.end.getTime() ? SEAM : 0),
+    start.getTime() - (start.getTime() === window.start.getTime() ? SEAM : 0),
+    end.getTime() + (end.getTime() === window.end.getTime() ? SEAM : 0),
   ));
 }
 
@@ -37,12 +37,12 @@ const LEVELS = [['astronomical', 'astro'], ['nautical', 'nautical'], ['civil', '
 export type Shade = 'dark' | 'astro' | 'nautical' | 'civil' | 'day';
 
 /** The ring as layers, each painted over the one before. */
-export function ringLayers(timeZone: string, night: Night): (Arc & { shade: Shade })[] {
-  const angle = dialAngle(timeZone, night);
+export function ringLayers(timeZone: string, window: SkyWindow): (Arc & { shade: Shade })[] {
+  const angle = dialAngle(timeZone, window);
   return [
     { shade: 'dark', from: 0, sweep: 360 },
     ...LEVELS.flatMap(([level, shade]) =>
-      levelArcs(angle, night, above(night.sun[level], night)).map((arc) => ({ ...arc, shade }))),
+      levelArcs(angle, window, above(window.sun[level], window)).map((arc) => ({ ...arc, shade }))),
   ];
 }
 
@@ -193,10 +193,10 @@ export function dial(
   return `<svg role="img" aria-label="24-hour dial. ${names.join(', ')}." viewBox="0 0 350 350">${parts.join('')}</svg>`;
 }
 
-/** A night's ring and moonlight, small, for a day in the planner. The number goes on top. */
-export function smallDial(timeZone: string, night: Night): string {
+/** A day's ring and the moonlight of the night that follows, small. The number goes on top. */
+export function smallDial(timeZone: string, { daytime, night }: SkyDay): string {
   const angle = dialAngle(timeZone, night);
-  const parts = ringLayers(timeZone, night).map((layer) => {
+  const parts = ringLayers(timeZone, daytime).map((layer) => {
     const shade = layer.shade === 'day' ? 'left' : layer.shade === 'dark' ? 'dark' : 'nautical';
     return stroke(23, 20, 4, layer, `ring-${shade}`);
   });

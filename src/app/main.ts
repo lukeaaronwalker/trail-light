@@ -6,6 +6,7 @@ import { isEntered, locate, savedFix, saveSpot, type FixFailure, type Spot } fro
 import { themeFor } from './appearance';
 import './app.css';
 import { coordinatesEdited, enterScreen, submitPlace, zoneEdited } from './enterScreen';
+import { helpScreen } from './help';
 import { locationScreen } from './locationScreen';
 import { registerOffline } from './offline';
 import { isPlannable, markDays, moveMonth, plannerFrame, plannerParts, todayAt, wrongClockFrame } from './planner';
@@ -16,7 +17,7 @@ import { afterRequest, todayFrame, todayParts, type FixNote } from './today';
 
 const RESUME_KEY = 'trail-light.resume';
 
-type Screen = 'home' | 'planner' | 'settings' | 'enter'; // home is Today, or the location screen without a place
+type Screen = 'home' | 'planner' | 'settings' | 'enter' | 'help'; // home is Today, or the location screen without a place
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const storage = phoneStorage();
@@ -29,6 +30,7 @@ let spot: Spot | null = savedFix(storage);
 const preferences = loadPreferences(storage);
 const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 let screen: Screen = 'home';
+let helpFrom: 'home' | 'planner' = 'home'; // where Help goes back to
 let chosen = ''; // the planner's date
 let note: FixNote = null;
 let finding = false;
@@ -74,6 +76,7 @@ function render(): void {
     shown = frame;
     parts = {};
     if (screen === 'settings') app.innerHTML = settingsScreen(preferences, offlineReady, version);
+    else if (screen === 'help') app.innerHTML = helpScreen(helpFrom === 'planner' ? 'Planner' : 'Today');
     else if (screen === 'enter') app.innerHTML = enterScreen(spot, Date.now(), phoneZone());
     else if (screen === 'planner') app.innerHTML = today ? plannerFrame() : wrongClockFrame();
     else if (spot) app.innerHTML = todayFrame();
@@ -173,6 +176,10 @@ app.addEventListener('click', (event) => {
   else if (action === 'settings') show('settings');
   else if (action === 'today') show('home');
   else if (action === 'enter') show('enter');
+  else if (action === 'help') {
+    helpFrom = screen === 'planner' ? 'planner' : 'home';
+    show('help');
+  } else if (action === 'back') show(helpFrom);
   else if (action === 'planner' && spot) {
     chosen = ''; // today, once the planner knows it
     show('planner');
@@ -214,7 +221,7 @@ function resume(): void {
   // Leaving to copy coordinates is the form's main use, and a reload would wipe it.
   if (offline.newVersionWaiting() && screen !== 'enter') {
     try {
-      sessionStorage.setItem(RESUME_KEY, JSON.stringify({ screen, chosen, finding }));
+      sessionStorage.setItem(RESUME_KEY, JSON.stringify({ screen: screen === 'help' ? helpFrom : screen, chosen, finding }));
     } catch { /* then it reopens on Today */ }
     location.reload();
     return;
