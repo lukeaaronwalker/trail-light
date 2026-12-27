@@ -9,7 +9,7 @@ const RULES: [string, RegExp][] = [
   ['street address', /\b\d{1,5} (?:[NSEW]\.? )?(?:[A-Z][a-z]+ ){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Boulevard|Blvd|Way|Circle|Cir|Place|Pl)\b/],
   // Four decimals is about 11 m: enough to name a house. Trail examples need no more than three.
   // A pair after an SVG path letter or translate( is a drawing.
-  ['precise coordinates', /(?<!translate\()(?<![\d.-]|[A-Za-z] ?)-?\d{1,2}\.\d{4,}°?\s*[NS]?\s*,\s*-?\d{1,3}\.\d{4,}|\b(?:lat|latitude|lon|lng|longitude)\b\W{1,4}-?\d{1,3}\.\d{4,}|\d{1,3}° ?\d{1,2}['′] ?\d{1,2}(?:\.\d+)?["″]/i],
+  ['precise coordinates', /(?<!translate\()(?<![\d.-]|(?<![A-Za-z])[MLHVCSQTA] ?)-?\d{1,2}\.\d{4,}°?\s*[NS]?\s*,\s*-?\d{1,3}\.\d{4,}|\b(?:lat|latitude|lon|lng|longitude)\b\W{1,4}-?\d{1,3}\.\d{4,}|\d{1,3}° ?\d{1,2}['′] ?\d{1,2}(?:\.\d+)?["″]/i],
   ['home folder path', /(?:\/Users\/|\/home\/|[A-Z]:\\+Users\\+)[A-Za-z][\w.-]*/],
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
 ];
