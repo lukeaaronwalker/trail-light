@@ -42,6 +42,8 @@ export interface Phone {
   scale?: number;
   brokenStorage?: boolean;
   serviceWorkers?: 'allow' | 'block';
+  /** Called before the first page opens. */
+  watch?: (context: BrowserContext) => void;
 }
 
 export async function openPhone(browser: Browser, baseURL: string, phone: Phone) {
@@ -100,6 +102,7 @@ export async function openPhone(browser: Browser, baseURL: string, phone: Phone)
       accuracyM: 25, fixedAt: at.toISOString(),
     }));
   }
+  phone.watch?.(context);
   const page = await context.newPage();
   await page.goto(phone.url ?? baseURL);
   return { page, context };

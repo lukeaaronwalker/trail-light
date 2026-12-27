@@ -189,10 +189,14 @@ test('AC-23: until everything is saved, Settings says it is not', async ({ brows
 test('AC-24: nothing leaves the phone', async ({ browser }) => { // AC-24
   const site = await host(buildA);
   const requests: string[] = [];
-  const { page, context } = await phoneAt(browser, site, { saved: false });
-  // The first page's own requests are in the host's log; from here every request is watched.
-  context.on('request', (r) => requests.push(`${r.url()} ${r.postData() ?? ''} ${r.headers()['referer'] ?? ''}`));
-  await page.reload();
+  let fromWorker = 0;
+  const { page, context } = await phoneAt(browser, site, {
+    saved: false,
+    watch: (c) => c.on('request', (r) => {
+      if (r.serviceWorker()) fromWorker += 1;
+      requests.push(`${r.url()} ${r.postData() ?? ''} ${r.headers()['referer'] ?? ''}`);
+    }),
+  });
   await page.getByRole('button', { name: 'Use my location' }).click();
   await shows(page, 'Daylight left');
   await openPlanner(page);
@@ -215,7 +219,7 @@ test('AC-24: nothing leaves the phone', async ({ browser }) => { // AC-24
   await settled(again);
   await again.waitForTimeout(500);
 
-  expect(requests.length).toBeGreaterThan(0);
+  expect(fromWorker, "the worker's own requests are watched too").toBeGreaterThan(0);
   expect(requests.filter((r) => !r.startsWith(`${site.origin}/`)), 'requests to other addresses').toEqual([]);
   const everything = [...requests, ...site.hits.map((h) => h.path)];
   expect(everything.filter((r) => /36\.1(?!\d)|112\.1|latitude|longitude|[?&](lat|lon|lng)=/i.test(r.replace(site.origin, ''))), 'requests with a location').toEqual([]);
