@@ -46,26 +46,25 @@ export function locate(phone: {
     };
     phone.geolocation.getCurrentPosition(
       ({ coords, timestamp }) => {
-        let timeZone: string;
+        let fix: Fix;
         try {
-          timeZone = phone.timeZone();
+          fix = {
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            timeZone: phone.timeZone(),
+            accuracyM: coords.accuracy,
+            fixedAt: new Date(timestamp),
+          };
+          assertPlace(fix);
         } catch {
-          fail('unavailable'); // a position with no zone gives no local times
+          fail('unavailable'); // no sky can be calculated from it, so it is no fix
           return;
         }
-        const fix: Fix = {
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          timeZone,
-          accuracyM: coords.accuracy,
-          fixedAt: new Date(timestamp),
-        };
         let saved = true;
         try {
-          assertPlace(fix); // an unusable fix must not replace a good one
           phone.storage.setItem(KEY, JSON.stringify(fix));
         } catch {
-          saved = false;
+          saved = false; // full or blocked storage still leaves a usable fix
         }
         resolve({ state: 'current', fix, saved });
       },

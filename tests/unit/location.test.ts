@@ -54,12 +54,14 @@ describe('locate', () => {
       getCurrentPosition: (ok: PositionCallback) =>
         ok({ coords: { latitude: NaN, longitude: 0, accuracy: 25 }, timestamp } as GeolocationPosition),
     }, 'America/Phoenix'],
-  ])('keeps the good fix when the new one has %s', async (_, geolocation, zone) => {
+  ])('falls back to the good fix when the new one has %s', async (_, geolocation, zone) => {
     const storage = memory();
     await locate({ geolocation: answering, storage, timeZone: () => 'America/Phoenix' });
     const result = await locate({ geolocation, storage, timeZone: () => zone });
-    expect(result).toMatchObject({ state: 'current', saved: false });
+    expect(result).toEqual({ state: 'saved', fix, reason: 'unavailable' });
     expect(savedFix(storage)).toEqual(fix);
+    expect(await locate({ geolocation, storage: memory(), timeZone: () => zone }))
+      .toEqual({ state: 'none', reason: 'unavailable' });
   });
 
   it('falls back as if unavailable when the zone cannot be read', async () => {

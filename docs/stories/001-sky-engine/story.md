@@ -1,5 +1,5 @@
 # 001 Sky engine
-Status: building
+Status: done
 Mode: deliver   Size: story   Needs plan: yes
 
 ## Why
@@ -293,6 +293,8 @@ Astronomical Applications Department, which rounds to the minute):
   zone lagging behind travel). Accepted: every shown clock time is already wrong then. The UI must show
   the zone's name.
 - **2026-12-27, PM: the small CI workflow is in scope,** because the story's checks need to run on its PR.
+- **2026-12-27, PM: a new fix that no sky can be calculated from counts as no fix** (reason
+  `unavailable`), so the last good one is used, as AC-18 already treats an unusable saved fix.
 
 ## Questions
 
