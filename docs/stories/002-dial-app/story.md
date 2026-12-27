@@ -164,11 +164,17 @@ location it does what `System` does.
 
 **AC-22 Readable.** In both appearances, on every screen: text is at least 14 px and has at least 7:1
 contrast with what is behind it; the hand, and the moonlight still to come (its outline, in light), have at
-least 3:1. A 1% moon's arc is at least 5 px wide on the dial, also at 320 wide. At 390 × 844 Today and the
+least 3:1. In dark every shade of the night on the dial has at least 2:1 with the background and 1.5:1 with
+the shade beside it. A 1% moon's arc is at least 5 px wide on the dial, also at 320 wide. At 390 × 844 Today and the
 planner fit without scrolling (AC-1, AC-2 and AC-17); at 375 × 667 the dial and moon row do; at 320 wide
 nothing is cut off or scrolls sideways. At 390 and 320 wide the words in the dial's center stay at least 4 px
 from the moonlight arc and the hand, and the hand touches no time at the rim, among others at Grand Canyon
 2026-12-24 17:20 (a two-digit countdown just after sunset, a nearly full moon) and in AC-10.
+
+**AC-27 On its side.** With the phone in landscape, Today shows the dial on the left at nearly the full
+height, with the place, moon, times and buttons beside it. At 844 × 390 it all fits; at 667 × 375 and
+844 × 340 the right side scrolls and the dial stays put. Nothing is cut off or scrolls sideways, also at
+568 × 320. The planner and Settings keep their one column.
 
 ### Offline
 
@@ -264,7 +270,7 @@ picture and an AC differ, the AC wins. The planner adds the location and zone li
 |---|---|---|
 | background / text / secondary / lines | F3F6F8 / 0F1B24 / 45545F / C9D3DA | 05090D / D5DEE5 / 93A3AF / 22313C |
 | `daylight left` / `daylight` | FFC61A, outlined in text color / E9E2C4 | C79A1E / 5A4A17 |
-| `civil` / `nautical` / `astronomical` / `dark` | 9DBDD3 / 54809F / 234A66 / 0A1A27 | 6588A0 / 3F6680 / 24445A / 0F202D |
+| `civil` / `nautical` / `astronomical` / `dark` | 9DBDD3 / 54809F / 234A66 / 0A1A27 | 8DB0C9 / 638CA8 / 45697F / 2C4A60 |
 | moonlight to come / passed | FFFFFF, outlined in text color / B4C0C9 | C9D4DB / 3B4851 |
 | button / its text | 0F1B24 / FFFFFF | 1A2A36 / D5DEE5 |
 | old-fix tag / its text | 0F1B24 / F3F6F8 | D5DEE5 / 05090D |
@@ -373,6 +379,10 @@ texts and sizes are in the sections above.
 - **R10:** the center adds the weekday from 24 hours up; under that, the countdown says which day. (AC-6)
 - **Accepted as built:** a planner day without moonlight is spoken as `No moonlight, N% lit`, and times are
   rounded to the nearest minute, as almanacs print them.
+
+**From the first test on a phone (2026-12-26).** The night side of the dial was hard to see in low light:
+it had 1.2:1 with the background, so all four night shades are brighter in dark. Landscape puts the table
+beside the dial (AC-27). Location worked in Safari but was refused to the Home Screen app.
 
 ## Questions
 
