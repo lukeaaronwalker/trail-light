@@ -1,5 +1,5 @@
 # 001 Sky engine
-Status: ready
+Status: building
 Mode: deliver   Size: story   Needs plan: yes
 
 ## Why
