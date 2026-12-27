@@ -41,6 +41,10 @@ export interface Phone {
   viewport?: { width: number; height: number };
   scale?: number;
   brokenStorage?: boolean;
+  /** When the saved fix was made, if not at `at`. */
+  fixedAt?: string;
+  /** Storage reads, but every write fails: a full phone. */
+  fullStorage?: boolean;
   serviceWorkers?: 'allow' | 'block';
   /** Called before the first page opens. */
   watch?: (context: BrowserContext) => void;
@@ -99,8 +103,13 @@ export async function openPhone(browser: Browser, baseURL: string, phone: Phone)
       if (!localStorage.getItem('trail-light.fix')) localStorage.setItem('trail-light.fix', fix);
     }, JSON.stringify({
       latitude: where.latitude, longitude: where.longitude, timeZone: where.zone,
-      accuracyM: 25, fixedAt: at.toISOString(),
+      accuracyM: 25, fixedAt: new Date(phone.fixedAt ?? phone.at).toISOString(),
     }));
+  }
+  if (phone.fullStorage) {
+    await context.addInitScript(() => {
+      Storage.prototype.setItem = () => { throw new DOMException('faked', 'QuotaExceededError'); };
+    });
   }
   phone.watch?.(context);
   const page = await context.newPage();

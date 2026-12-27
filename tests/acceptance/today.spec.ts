@@ -1,7 +1,7 @@
 // Story 002, what Today says: AC-1 to AC-6, the zone label (AC-9 to AC-11) and a moving "now" (AC-12).
 import {
   AC1, answer, asks, chooseInPicker, day, denied, everest, expect, fairbanks, fiordland, fixAt,
-  grandCanyon, kotzebue, lacks, openPlanner, row, screenText, setGps, shows, test, timedOut,
+  grandCanyon, kotzebue, lacks, openPlanner, arrow, pickADate, row, screenText, setGps, shows, test, timedOut,
   unavailable, utqiagvik, visible, yosemite, backToToday, type Spot,
 } from './app';
 
@@ -30,7 +30,7 @@ test('AC-2: after dark: sunrise countdown and only what is still ahead, in time 
   await shows(page, 'Sunrise in', '9h 11m', '6:41 AM', 'Moonlight for 4h 23m more');
   await row(page, 'Moon sets 1:53 AM 4h 23m', '5:15 AM 7h 45m', '5:45 AM 8h 15m', '6:15 AM 8h 45m', 'Sunrise 6:41 AM 9h 11m');
   const text = await screenText(page);
-  const order = ['Moon sets', 'Dark ends', 'Horizon back', 'First light'].map((label) => text.indexOf(label));
+  const order = ['Moon sets', 'Full dark ends', 'Horizon back', 'First light'].map((label) => text.indexOf(label));
   expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]!)), `list order in: ${text}`).toBe(true);
   expect(text.lastIndexOf('Sunrise'), text).toBeGreaterThan(order[3]!);
   await lacks(page, 'This evening', 'Sunset / sunrise', /passed/);
@@ -43,9 +43,9 @@ test('AC-3: at dusk the table stays and a passed time says so', async ({ open })
 });
 
 const MOON: [string, Spot, string, string[]][] = [
-  ['the moon has set before dawn', grandCanyon, '2026-10-21T02:30:00-07:00', ['No more moonlight tonight', 'Sunrise in', '4h 11m', 'Dark ends']],
+  ['the moon has set before dawn', grandCanyon, '2026-10-21T02:30:00-07:00', ['No more moonlight tonight', 'Sunrise in', '4h 11m', 'Full dark ends']],
   ['new moon', grandCanyon, '2026-11-08T20:00:00-07:00', ['No moonlight tonight', 'New moon, 0% lit']],
-  ['moonrise late at night', yosemite, '2026-10-31T20:00:00-07:00', ['Moonlight from 11:20 PM PDT for 7h 37m', 'Waning gibbous, 56% lit']],
+  ['moonrise late at night', yosemite, '2026-10-31T20:00:00-07:00', ['Moonlight from 11:20 PM PDT for 7h 37m', 'Waning gibbous, 56% lit', 'Up from 11:20 PM PDT']],
   ['the first of two stretches', kotzebue, '2026-03-21T23:00:00-08:00', ['Moonlight for 5h 23m more', 'Up until 4:23 AM, then from 7:00 AM']],
   ['between two stretches', kotzebue, '2026-03-22T05:00:00-08:00', ['Moonlight from 7:00 AM for 48m', 'Up until 4:23 AM, then from 7:00 AM']],
   ['a night that never gets dark', utqiagvik, '2026-06-21T12:00:00-08:00', ["It doesn't get dark tonight"]],
@@ -57,13 +57,21 @@ for (const [name, spot, at, expected] of MOON) {
   });
 }
 
-test('AC-4: after the moon sets, the list starts with Dark ends', async ({ open }) => { // AC-4
+test("AC-4: the moon's times leave out a moonset in that afternoon's daylight", async ({ open }) => { // AC-4
+  const page = await open({ at: '2026-11-01T17:00:00-07:00' });
+  await shows(page, 'of moonlight tonight');
+  const text = await screenText(page);
+  expect(text).toMatch(/Up from \d{1,2}:\d{2} AM/);
+  expect(text).not.toMatch(/1:3[123] PM|Up until/);
+});
+
+test('AC-4: after the moon sets, the list starts with Full dark ends', async ({ open }) => { // AC-4
   const page = await open({ at: '2026-10-21T02:30:00-07:00' });
   await shows(page, 'No more moonlight tonight');
   const text = await screenText(page);
   const list = text.slice(text.indexOf('Up 2:5'));
-  const first = /Moon sets|Moon rises|Dark ends|Horizon back|First light/.exec(list)?.[0];
-  expect(first, text).toBe('Dark ends');
+  const first = /Moon sets|Moon rises|Full dark ends|Horizon back|First light/.exec(list)?.[0];
+  expect(first, text).toBe('Full dark ends');
 });
 
 test('AC-5: polar day: no sunset, and each level says why', async ({ open }) => { // AC-5
@@ -84,6 +92,11 @@ test('AC-6: a time on another date says which day', async ({ open }) => { // AC-
   await day(page, 'Jun 20').click();
   await shows(page, 'Night of Sat, Jun 20');
   await row(page, 'Sat evening Sun morning', '12:46 AM Sun 2:59 AM');
+});
+
+test('AC-6: a countdown of a day or more says which day it ends', async ({ open }) => { // AC-6
+  const page = await open({ spot: utqiagvik, at: '2026-08-01T00:00:00-08:00' });
+  await shows(page, 'Daylight left 26h 1m Sunset 2:01 AM Sun');
 });
 
 const LABELS: [string, Spot, string, string][] = [
@@ -124,6 +137,11 @@ test('AC-10: on the night the clocks change, each time carries its own zone', as
   await chooseInPicker(page, '2026-11-01');
   await shows(page, 'Night of Sun, Nov 1', 'PST, UTC−8');
   await lacks(page, 'PDT', ', then PST');
+});
+
+test("AC-10: on the change night the center's time drops the word Sunset", async ({ open }) => { // AC-10
+  const page = await open({ spot: yosemite, at: '2026-10-31T17:00:00-07:00' });
+  await shows(page, 'Daylight left 1h 1m 6:01 PM PDT');
 });
 
 test('AC-10: the countdown across the change is in real hours', async ({ open }) => { // AC-10
@@ -174,7 +192,7 @@ test('the location line gives coordinates, zone and the age of the fix', async (
   await page.clock.setSystemTime(new Date('2026-10-23T17:00:00-07:00'));
   await visible(page, true);
   await page.clock.runFor(900);
-  await shows(page, 'GPS fix 3d ago');
+  await shows(page, 'Old GPS fix, 3d ago');
 });
 
 test('tapping the location line asks again, and only the latest answer is shown', async ({ open }) => {
@@ -207,4 +225,34 @@ test('returning to the app asks for a new fix and keeps the planner and its chos
 test('a phone clock outside 1951 to 2099 says so', async ({ open }) => {
   const page = await open({ at: '2100-03-01T12:00:00Z' });
   await shows(page, "Can't work out the sky for this date. Check the phone's clock.");
+  await pickADate(page).click();
+  await shows(page, "Can't work out the sky for this date. Check the phone's clock.");
+  await expect(backToToday(page)).toBeVisible();
+  await expect(arrow(page, 'previous')).toBeHidden();
+  await expect(arrow(page, 'next')).toBeHidden();
+  await expect(page.locator('input[type=date]')).toBeHidden();
+  await lacks(page, /January|February|March|April|May|June|July|August|September|October|November|December/);
 });
+
+test('a day-old fix is called old and tagged; a few minutes ahead of the clock is not', async ({ open }) => {
+  const old = await open({ at: AC1, gps: unavailable, fixedAt: '2026-10-19T13:00:00-07:00' });
+  await shows(old, 'Old GPS fix, 28h ago');
+  const under = await open({ at: AC1, gps: unavailable, fixedAt: '2026-10-19T18:00:00-07:00' });
+  await shows(under, 'GPS fix 23h ago');
+  await lacks(under, 'Old GPS fix');
+  const ahead = await open({ at: AC1, gps: unavailable, fixedAt: '2026-10-20T17:05:00-07:00' });
+  await shows(ahead, 'GPS fix just now');
+  await lacks(ahead, 'Old GPS fix');
+});
+
+for (const [name, gps, ending] of [['unavailable', unavailable, 'no new fix'], ['denied', denied, 'location is off']] as const) {
+  test(`a place that couldn't be saved stays when the next request is ${name}, though an older one is saved`, async ({ open }) => {
+    const page = await open({ at: AC1, gps: fixAt(yosemite), fullStorage: true });
+    await shows(page, '37.750° N, 119.600° W', "can't be saved on this phone");
+    await setGps(page, gps);
+    await page.getByRole('button', { name: /37\.750° N/ }).click();
+    await shows(page, ending);
+    await shows(page, '37.750° N, 119.600° W');
+    await lacks(page, '36.100° N');
+  });
+}

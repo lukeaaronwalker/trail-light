@@ -28,9 +28,13 @@ async function light(page: Page) {
 
 async function hand(page: Page, degrees: number) {
   const d = await dial(page);
-  const seen = await d.colors([[degrees, 88], [degrees, 143], [degrees - 5, 88], [degrees + 5, 88]]);
-  expect.soft(seen.map(name), `hand at ${degrees}°: inside, outside the ring, and 5° either side`)
+  // 135 is on the ring (110 to 138); 143 is past its outer edge, where the hand has ended. A tick
+  // mark may be there, in another color.
+  const seen = await d.colors([[degrees, 88], [degrees, 135], [degrees, 143], [degrees - 5, 88], [degrees + 5, 88]]);
+  const [inside, over, past, ...beside] = seen.map(name);
+  expect.soft([inside, over, ...beside], `hand at ${degrees}°: inside, over the ring, and 5° either side`)
     .toEqual(['text', 'text', 'background', 'background']);
+  expect.soft(past, `past the ring's outer edge at ${degrees}°`).not.toBe('text');
 }
 
 async function ring(page: Page, expected: [string, number, string][]) {

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import {
   AC1, appearance, asks, backToToday, chooseAppearance, day, dial, expect, hex, hours, looks, openPlanner, pickADate,
   pixels, same, settingsButton, shows, test, unavailable, utqiagvik, visible, type Rgb,
+  grandCanyon, yosemite, fiordland, type Spot,
 } from './app';
 
 test.describe.configure({ mode: 'parallel' });
@@ -183,6 +184,17 @@ for (const mode of ['Light', 'Dark'] as const) {
     await shows(page, 'No GPS fix yet');
     expect.soft(await unreadable(page), 'failed').toEqual([]);
   });
+
+  test(`AC-22: ${mode}: the old-fix tag is as readable`, async ({ open }) => { // AC-22
+    const page = await open({ at: AC1, gps: unavailable, fixedAt: '2026-10-17T17:00:00-07:00' });
+    await settingsButton(page).click();
+    await chooseAppearance(page, mode);
+    await backToToday(page).click();
+    await shows(page, 'Old GPS fix');
+    expect.soft(await unreadable(page), 'today').toEqual([]);
+    await openPlanner(page);
+    expect.soft(await unreadable(page), 'planner').toEqual([]);
+  });
 }
 
 const ratio = (a: Rgb, b: Rgb) => {
@@ -222,25 +234,135 @@ for (const mode of ['Light', 'Dark'] as const) {
     await shows(page, 'Daylight left');
     const d = await dial(page);
     const hand = hours(17);
-    const [inside, outside, bg, over, beside, otherSide] = await d.colors(
-      [[hand, 88], [hand, 143], [hand + 6, 88], [hand, 124], [hand - 2.5, 124], [hand + 2.5, 124]]);
+    const [inside, outer, bg, over, beside, otherSide] = await d.colors(
+      [[hand, 88], [hand, 134], [hand + 6, 88], [hand, 124], [hand - 2.5, 124], [hand + 2.5, 124]]);
     expect.soft(ratio(inside!, bg!), 'hand inside the ring').toBeGreaterThanOrEqual(3);
-    expect.soft(ratio(outside!, bg!), 'hand outside the ring').toBeGreaterThanOrEqual(3);
+    expect.soft(Math.max(ratio(outer!, beside!), ratio(outer!, otherSide!)), 'hand at its outer end').toBeGreaterThanOrEqual(3);
     expect.soft(Math.max(ratio(over!, beside!), ratio(over!, otherSide!)), 'hand across the ring').toBeGreaterThanOrEqual(3);
     const moon = await moonMark(page, mode, 278, 340);
     expect.soft(moon.strong, 'moon arc at 3:1').toBeGreaterThan(0);
   });
 
-  test(`AC-22: ${mode}: a 1% moon's arc is at least 5 px wide`, async ({ open }) => { // AC-22
-    // Grand Canyon, 2027-05-06: a day-and-a-bit old moon, 1% lit, up for a short while after dusk.
-    const page = await open({ at: '2027-05-06T17:00:00-07:00', scale: 3 });
-    await settingsButton(page).click();
-    await chooseAppearance(page, mode);
-    await backToToday(page).click();
-    await shows(page, '1% lit');
-    const moon = await moonMark(page, mode, 270, 350);
-    expect(moon.width, 'width in px').toBeGreaterThanOrEqual(5);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    test(`AC-22: ${mode}: a 1% moon's arc is at least 5 px wide at ${viewport.width}`, async ({ open }) => { // AC-22
+      // Grand Canyon, 2027-05-06: a day-and-a-bit old moon, 1% lit, up for a short while after dusk.
+      const page = await open({ at: '2027-05-06T17:00:00-07:00', scale: 3, viewport });
+      await settingsButton(page).click();
+      await chooseAppearance(page, mode);
+      await backToToday(page).click();
+      await shows(page, '1% lit');
+      const moon = await moonMark(page, mode, 270, 350);
+      expect(moon.width, 'width in px').toBeGreaterThanOrEqual(5);
+    });
+  }
+}
+
+/**
+ * The closest, in CSS px, that some words of the dial come to a painted mark. The words are found by
+ * hiding them and seeing which pixels change; the marks are pixels of the given colors, in the band of
+ * radii (box units) asked for. Light appearance.
+ */
+async function clearance(page: Page, words: 'center' | 'rim', colors: Rgb[], band: [number, number], near?: number) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const d = await dial(page);
+  const center = d.point(0, 0);
+  const normal = (await page.screenshot()).toString('base64');
+  const hidden = await page.evaluate(({ center, unit, words }) => {
+    const found: string[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
+    for (const node of nodes) {
+      const el = node.parentElement!;
+      if (!node.textContent!.trim() || el.closest('title, desc')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      if (r.width <= 1) continue;
+      const out = Math.hypot(r.x + r.width / 2 - center[0], r.y + r.height / 2 - center[1]) / unit;
+      if (words === 'center' ? out < 90 : out > 140 && out < 200) {
+        found.push(node.textContent!.trim());
+        el.style.setProperty('color', 'transparent', 'important');
+        el.style.setProperty('fill', 'transparent', 'important');
+      }
+    }
+    return found;
+  }, { center, unit: d.unit, words });
+  const without = (await page.screenshot()).toString('base64');
+  const gap = await page.evaluate(async ({ normal, without, center, unit, colors, band, near }) => {
+    const read = async (png: string) => {
+      const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const g = canvas.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(image, 0, 0);
+      return { data: g.getImageData(0, 0, image.width, image.height).data, width: image.width, height: image.height };
+    };
+    const a = await read(normal);
+    const b = await read(without);
+    const scale = a.width / window.innerWidth;
+    const ink: [number, number][] = [];
+    const marks: [number, number][] = [];
+    const reach = 200 * unit * scale;
+    for (let y = Math.max(0, Math.floor(center[1] * scale - reach)); y < Math.min(a.height, center[1] * scale + reach); y++) {
+      for (let x = Math.max(0, Math.floor(center[0] * scale - reach)); x < Math.min(a.width, center[0] * scale + reach); x++) {
+        const i = (y * a.width + x) * 4;
+        if ([0, 1, 2].some((c) => Math.abs(a.data[i + c]! - b.data[i + c]!) > 60)) ink.push([x, y]);
+        const dx = x / scale - center[0];
+        const dy = y / scale - center[1];
+        const radius = Math.hypot(dx, dy) / unit;
+        if (radius < band[0] || radius > band[1]) continue;
+        if (near !== undefined) {
+          const degrees = (Math.atan2(-dx, dy) * 180) / Math.PI;
+          if (Math.abs(((degrees - near + 540) % 360) - 180) > 8) continue;
+        }
+        if (colors.some((color) => color.every((v, c) => Math.abs(b.data[i + c]! - v) <= 3))) marks.push([x, y]);
+      }
+    }
+    let least = Infinity;
+    for (const [x, y] of ink) for (const [u, v] of marks) {
+      const far = (x - u) ** 2 + (y - v) ** 2;
+      if (far < least) least = far;
+    }
+    return { ink: ink.length, marks: marks.length, px: Math.sqrt(least) / scale };
+  }, { normal, without, center, unit: d.unit, colors, band, near });
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll<HTMLElement>('[style*=transparent]')) {
+      el.style.removeProperty('color');
+      el.style.removeProperty('fill');
+    }
   });
+  expect(hidden.length, `${words} words found`).toBeGreaterThan(0);
+  expect(gap.ink, `${words} words painted`).toBeGreaterThan(0);
+  expect(gap.marks, 'marks painted').toBeGreaterThan(0);
+  return { px: gap.px, words: hidden.join(' ') };
+}
+
+const INK = hex('0F1B24'); // the hand, and the outline of the moonlight to come
+const MARKS = [INK, hex('FFFFFF'), hex('B4C0C9')];
+
+// Degrees of the hand: elapsed hours after the start of the next date, 15° each.
+const CROWDED: [string, Spot, string, number][] = [
+  ['AC-1', grandCanyon, AC1, hours(17)],
+  ['just after sunset in December', grandCanyon, '2026-12-24T17:20:00-07:00', hours(17, 20)],
+  ['before sunset on the change night', yosemite, '2026-10-31T17:00:00-07:00', hours(17)],
+  ['in the small hours of the change night', yosemite, '2026-11-01T08:30:00Z', hours(1, 30)],
+];
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  for (const [name, spot, at, degrees] of CROWDED) {
+    test(`AC-22: at ${viewport.width}, ${name}: the dial's words are clear of the arc and hand`, async ({ open }) => { // AC-22
+      const page = await open({ spot, at, viewport, scale: 3 });
+      await settingsButton(page).click();
+      await chooseAppearance(page, 'Light');
+      await backToToday(page).click();
+      await looks(page, 'light');
+      // Inside 108 units is the hand and the moon arc; the ring starts at 110.
+      const center = await clearance(page, 'center', MARKS, [80, 108]);
+      expect.soft(center.px, `px from "${center.words}" to the arc or hand`).toBeGreaterThanOrEqual(4);
+      const rim = await clearance(page, 'rim', [INK], [112, 165], degrees);
+      expect.soft(rim.px, `px from the hand to "${rim.words}"`).toBeGreaterThanOrEqual(1);
+    });
+  }
 }
 
 /** What reaches past the screen's edges, or needs a scroll. */
@@ -340,3 +462,26 @@ test('AC-22: at 320 wide nothing is cut off or scrolls sideways', async ({ open 
   await check(first, 'failed');
   await expect(pickADate(first)).toHaveCount(0);
 });
+
+/** Brightness at the left and right of the moon's disk, the drawing beside the moon heading. */
+async function diskSides(page: Page) {
+  const heading = (await page.getByRole('heading', { name: /moonlight/i }).boundingBox())!;
+  const boxes = await page.locator('svg').evaluateAll((all) => all.map((s) => s.getBoundingClientRect().toJSON() as DOMRect));
+  const disk = boxes.find((b) => b.width >= 30 && b.width <= 100 && b.right <= heading.x + 1
+    && b.top < heading.y + heading.height + 40 && b.bottom > heading.y)!;
+  expect(disk, 'a drawing beside the moon heading').toBeTruthy();
+  const at = (side: number): [number, number] => [disk.x + disk.width / 2 + side * disk.width * 0.34, disk.y + disk.height / 2];
+  const [left, right] = (await pixels(page, [at(-1), at(1)])).map((c) => c[0] + c[1] + c[2]);
+  return left! > right! + 60 ? 'left' : right! > left! + 60 ? 'right' : `neither (${left}, ${right})`;
+}
+
+for (const [name, at, north] of [['waxing', AC1, 'right'], ['waning', '2026-10-31T17:00:00-07:00', 'left']] as const) {
+  test(`the ${name} moon's disk is mirrored in the southern hemisphere`, async ({ open }) => {
+    const up = await open({ at, scale: 3 });
+    await shows(up, 'lit');
+    expect(await diskSides(up), 'northern: lit side').toBe(north);
+    const down = await open({ spot: fiordland, at, scale: 3 });
+    await shows(down, 'lit');
+    expect(await diskSides(down), 'southern: lit side').toBe(north === 'right' ? 'left' : 'right');
+  });
+}

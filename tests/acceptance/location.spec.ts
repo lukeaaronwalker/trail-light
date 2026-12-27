@@ -1,7 +1,7 @@
 // Story 002, AC-13 to AC-16: first run, failures, a saved fix and storage that refuses.
 import {
   AC1, answer, asks, chooseAppearance, denied, expect, fixAt, grandCanyon, lacks, looks, pickADate, settingsButton,
-  shows, test, timedOut, unavailable, visible, yosemite, backToToday, setGps,
+  shows, test, timedOut, unavailable, visible, yosemite, backToToday, setGps, hex, openPlanner,
 } from './app';
 
 test.describe.configure({ mode: 'parallel' });
@@ -35,7 +35,7 @@ test('AC-13: settings is reachable before there is a fix, and gives no way to th
 });
 
 const FAILED = [
-  ['denied', denied, ['Location is off for Trail Light', "Turn it on in the iPhone's Settings, under Privacy & Security, Location Services. Then try again."]],
+  ['denied', denied, ['Location is off for Trail Light', "Open the iPhone's Settings, then Privacy & Security, then Location Services, and turn it on. In the list there, allow Trail Light or, if it isn't listed, Safari Websites. Then try again."]],
   ['unavailable', unavailable, ['No GPS fix yet', 'Go where you can see open sky, then try again.']],
   ['timed out', timedOut, ['No GPS fix yet', 'Go where you can see open sky, then try again.']],
 ] as const;
@@ -67,6 +67,49 @@ for (const [name, gps, ending] of [
     await expect(page.getByRole('button', { name: /36\.100° N/ })).toHaveText(new RegExp(`${ending}\\s*$`));
   });
 }
+
+for (const [name, fixedAt, words] of [
+  ['3 days old', '2026-10-17T17:00:00-07:00', 'Old GPS fix, 3d ago'],
+  ['dated 2 days ahead', '2026-10-22T17:00:00-07:00', 'Old GPS fix, age unknown'],
+] as const) {
+  for (const [scheme, fill, ink] of [['light', '0F1B24', 'F3F6F8'], ['dark', 'D5DEE5', '05090D']] as const) {
+    test(`AC-15: a fix ${name} is tagged "${words}" on Today and in the planner (${scheme})`, async ({ open }) => { // AC-15
+      const page = await open({ at: AC1, gps: unavailable, fixedAt, scheme });
+      await settingsButton(page).click();
+      await chooseAppearance(page, scheme === 'light' ? 'Light' : 'Dark');
+      await backToToday(page).click();
+      const tagged = async (screen: string) => {
+        await shows(page, words);
+        const tag = await page.getByText(words).last().evaluate((el) => {
+          let box: Element = el;
+          while (box.parentElement && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)') box = box.parentElement;
+          return {
+            fill: getComputedStyle(box).backgroundColor, ink: getComputedStyle(el).color,
+            text: (box as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
+          };
+        });
+        const rgb = (h: string) => `rgb(${hex(h).join(', ')})`;
+        expect.soft(tag, screen).toEqual({ fill: rgb(fill), ink: rgb(ink), text: words });
+      };
+      await tagged('Today');
+      await openPlanner(page);
+      await tagged('planner');
+    });
+  }
+}
+
+test('returning while "Finding you…" shows asks again', async ({ open }) => {
+  const page = await open({ at: AC1, saved: false, gps: { kind: 'wait' } });
+  await page.getByRole('button', { name: useMyLocation }).click();
+  await shows(page, 'Finding you…');
+  await expect.poll(() => asks(page)).toBe(1);
+  await visible(page, false);
+  await visible(page, true);
+  await page.clock.runFor(900);
+  await expect.poll(() => asks(page), { message: 'asked again on return' }).toBe(2);
+  await answer(page, 1, fixAt(grandCanyon));
+  await shows(page, 'Daylight left', 'GPS fix just now');
+});
 
 test('AC-16: storage that throws still opens, shows a fix and keeps Appearance until closed', async ({ open }) => { // AC-16
   const page = await open({ at: AC1, brokenStorage: true });

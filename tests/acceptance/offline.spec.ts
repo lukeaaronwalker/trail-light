@@ -41,6 +41,9 @@ test.beforeAll(() => {
   buildA = build('a');
   buildB = build('b', (dir) => {
     writeFileSync(join(dir, 'public/acceptance-b.txt'), 'only in B');
+    // A changed source file too, so B's script has its own name, as a real release's would.
+    const main = join(dir, 'src/app/main.ts');
+    writeFileSync(main, `${readFileSync(main, 'utf8')}\n;(window as any).__release = 'b';\n`);
     const name = readdirSync(join(dir, 'public')).find((f) => /manifest|\.webmanifest$/.test(f));
     if (name) {
       const manifest = JSON.parse(readFileSync(join(dir, 'public', name), 'utf8'));
@@ -61,22 +64,26 @@ interface Site {
   origin: string;
   root: string;
   broken: ((path: string) => boolean) | null;
-  hits: { path: string; worker: boolean; status: number }[];
+  /** Answers 200 with another file in place of the one asked for. */
+  swap: ((path: string) => string | null) | null;
+  hits: { path: string; worker: boolean; status: number; swapped: boolean }[];
   stop(): Promise<void>;
 }
 
 /** A static host under `base`, caching as generously as GitHub Pages does (10 minutes). */
 async function host(root: string, base = '/'): Promise<Site> {
   let server: Server;
-  const site = { root, broken: null, hits: [] } as unknown as Site;
+  const site = { root, broken: null, swap: null, hits: [] } as unknown as Site;
   server = createServer((request, response) => {
     const url = new URL(request.url!, 'http://localhost');
     const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) : null;
     let file = path === null ? '' : join(site.root, decodeURIComponent(path));
     if (file && existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    const other = file ? site.swap?.(relative(site.root, file)) ?? null : null;
+    if (other) file = other;
     const found = !!file && existsSync(file);
     const status = !found ? 404 : site.broken?.(relative(site.root, file)) ? 503 : 200;
-    site.hits.push({ path: url.pathname + url.search, worker: request.headers['service-worker'] === 'script', status });
+    site.hits.push({ path: url.pathname + url.search, worker: request.headers['service-worker'] === 'script', status, swapped: !!other });
     response.writeHead(status, {
       'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
       'cache-control': status === 200 ? 'max-age=600' : 'no-store',
@@ -125,6 +132,11 @@ async function ready(page: Page): Promise<string> {
   await openSettings(page);
   await settingsSays(page, 'Ready to use offline');
   return version(page);
+}
+
+/** Empties the browser's HTTP cache, as ten minutes would; what the app saved itself stays. */
+async function forgetHttpCache(page: Page) {
+  await (await page.context().newCDPSession(page)).send('Network.clearBrowserCache');
 }
 
 const loadedFonts = (page: Page) => page.evaluate(async () => {
@@ -332,6 +344,7 @@ for (const [part, broken] of PARTS) {
     await site.stop();
     await context.setOffline(true);
     const offline = await context.newPage();
+    await forgetHttpCache(offline);
     await offline.goto(site.url);
     await shows(offline, 'Daylight left', 'Sunset 5:46 PM');
     expect(await loadedFonts(offline)).toBeGreaterThan(0);
@@ -342,6 +355,140 @@ for (const [part, broken] of PARTS) {
     await context.close();
   });
 }
+
+/** What a wrong download must not do: replace A, or keep a good B out later. */
+async function survivesThenUpgrades(browser: Browser, spoil: (site: Site) => void) {
+  const { site, context, a } = await upgrade(browser);
+  spoil(site);
+  const first = await context.newPage();
+  await first.goto(site.url);
+  await expect.poll(() => site.hits.some((h) => h.swapped), { timeout: 8000, message: 'the wrong file was asked for' }).toBe(true);
+  await settled(first);
+  await first.waitForTimeout(300);
+  await settled(first);
+  await first.close();
+
+  const worksAsA = async (when: string) => {
+    const page = await context.newPage();
+    await forgetHttpCache(page);
+    await page.goto(site.url);
+    await shows(page, 'Daylight left', 'Sunset 5:46 PM');
+    expect(await loadedFonts(page), `Barlow ${when}`).toBeGreaterThan(0);
+    await openSettings(page);
+    await shows(page, `Version ${a}`, 'Ready to use offline');
+    await page.close();
+  };
+  await worksAsA('with a signal');
+  await context.setOffline(true);
+  await worksAsA('with no signal');
+  await context.setOffline(false);
+
+  site.swap = null;
+  await expect.poll(async () => {
+    const page = await context.newPage();
+    try {
+      await page.goto(site.url);
+      await openSettings(page);
+      await visible(page, false);
+      await visible(page, true).catch(() => {});
+      await page.waitForTimeout(400);
+      return await version(page);
+    } finally {
+      await page.close();
+    }
+  }, { timeout: 15_000, message: 'the healthy B gets in' }).not.toBe(a);
+  await site.stop();
+  await context.setOffline(true);
+  const offline = await context.newPage();
+  await offline.goto(site.url);
+  await shows(offline, 'Daylight left');
+  expect(await offline.evaluate(() => (window as any).__release)).toBe('b');
+  await context.close();
+}
+
+const WRONG: [string, (path: string) => boolean][] = [
+  ['the script', (p) => /^assets\/.*\.js$/.test(p)],
+  ['the styles', (p) => /^assets\/.*\.css$/.test(p)],
+  ['a font', (p) => /barlow-600.*\.woff2$/.test(p)],
+  ['the manifest', (p) => /manifest/.test(p)],
+  ['an icon', (p) => /icon-512.*\.png$/.test(p)],
+];
+for (const [part, hit] of WRONG) {
+  test(`AC-25: B's page arriving in place of ${part} leaves A working, and a later B installs`, async ({ browser }) => { // AC-25
+    await survivesThenUpgrades(browser, (site) => {
+      site.swap = (path) => (hit(path) ? join(buildB, 'index.html') : null);
+    });
+  });
+}
+
+test("AC-25: a stale page beside B's worker leaves A working, and a later B installs", async ({ browser }) => { // AC-25
+  await survivesThenUpgrades(browser, (site) => {
+    site.swap = (path) => (path === 'index.html' ? join(buildA, 'index.html') : null);
+  });
+});
+
+for (const signal of ['the app is returned to', 'the signal comes back']) {
+  test(`AC-23: a first download that failed finishes when ${signal}, without closing the app`, async ({ browser }) => { // AC-23
+    const site = await host(buildA);
+    let failures = 1;
+    site.broken = (path) => /icon-512.*\.png$/.test(path) && failures-- > 0;
+    const { page, context } = await phoneAt(browser, site);
+    await openSettings(page);
+    await expect.poll(() => site.hits.some((h) => h.status === 503), { timeout: 8000 }).toBe(true);
+    await page.waitForTimeout(500);
+    await page.clock.runFor(1000);
+    await shows(page, NOT_READY);
+    if (signal === 'the app is returned to') {
+      await visible(page, false);
+      await visible(page, true);
+    } else {
+      await context.setOffline(true);
+      await context.setOffline(false);
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    }
+    await settingsSays(page, 'Ready to use offline');
+    await site.stop();
+    await context.setOffline(true);
+    const offline = await context.newPage();
+    await offline.goto(site.url);
+    await shows(offline, 'Daylight left');
+    await context.close();
+  });
+}
+
+test('AC-23: with its saved files deleted it does not say it is ready, and refills with a signal', async ({ browser }) => { // AC-23
+  const site = await host(buildA);
+  const { page, context } = await phoneAt(browser, site);
+  await ready(page);
+  await settled(page);
+  await page.close();
+  const eraser = await context.newPage();
+  await eraser.goto(site.url);
+  await shows(eraser, 'Daylight left');
+  await eraser.evaluate(async () => { for (const key of await caches.keys()) await caches.delete(key); });
+  await eraser.close();
+
+  site.broken = (path) => /icon-512.*\.png$/.test(path); // the refill can't finish yet
+  const again = await context.newPage();
+  await again.goto(site.url);
+  await openSettings(again);
+  await again.waitForTimeout(700);
+  await again.clock.runFor(1000);
+  await shows(again, NOT_READY);
+  expect(await screenText(again)).not.toContain('Ready to use offline');
+
+  site.broken = null;
+  await visible(again, false);
+  await visible(again, true);
+  await settingsSays(again, 'Ready to use offline');
+  await site.stop();
+  await context.setOffline(true);
+  const offline = await context.newPage();
+  await offline.goto(site.url);
+  await shows(offline, 'Daylight left');
+  expect(await loadedFonts(offline)).toBeGreaterThan(0);
+  await context.close();
+});
 
 test('AC-26: installable, from a folder of a site', async ({ browser }) => { // AC-26
   const site = await host(buildA, '/trail-light/');
