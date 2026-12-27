@@ -1,9 +1,8 @@
-# 003 Location by GPS or by hand, and buttons within reach
+# 003 Location by GPS or by hand, buttons within reach, and the dial's focus
 Status: draft
 Mode: deliver   Size: story   Needs plan: yes
 
-Draft: written on the recommended answers to *Questions*. The ACs a different answer would change carry
-its number, like (Q2).
+Draft until *Questions* is empty: Q5 and Q6 are open, and AC-6 and AC-17 are written on their recommended answers.
 
 ## Why
 
@@ -12,9 +11,12 @@ itself each time he returns to it, and he can't turn that off. The way to ask fo
 gray text at the top that doesn't look like a button. And when GPS fails, as it did from the Home Screen, or
 when he is asking about a trip somewhere else, he has no way to say where.
 
+The dial also counts only to sunset or sunrise, when what often matters is the last light to walk by, or full dark for
+stars.
+
 It worked if a new location is one obvious tap under his thumb and happens only when he expects it; if he can
-paste coordinates from a map or guidebook and see that place's times; and if a refresh never loses the place
-or his settings. Coordinates typed for one place must never pass for where he is.
+paste coordinates from a map or guidebook and see that place's times; if a refresh never loses the place
+or his settings; and if the dial counts to the dusk and dawn he chose. Coordinates typed for one place must never pass for where he is.
 
 ## Acceptance
 
@@ -73,13 +75,13 @@ typed stays, the message shows under the field it is about, and focus moves to t
 
 The message goes when that field is edited. `Reads as` shows only while the text can be read.
 
-**AC-8 The place's time zone is chosen.** (Q2) The choices are, in order: the phone's own (`This phone: Chicago, UTC−5` in
+**AC-8 The place's time zone is chosen.** The choices are, in order: the phone's own (`This phone: Chicago, UTC−5` in
 AC-5); `Eastern`, `Central`, `Mountain`, `Arizona`, `Pacific`, `Alaska` and `Hawaii`; then every zone the phone knows, by
 name. Each carries its UTC offset now. Nothing is chosen at first, and submitting without one shows `Choose the time zone
 there.` Given `36.1, 112.1` (no minus sign) and `Arizona`, it is refused under the time zone with `UTC−7 doesn't fit
 112.100° E. Check the time zone, and the minus sign or W.` The rule is in *Data contract*.
 
-**AC-9 An entered place stays until `Update GPS`.** (Q3) Given Yosemite entered by hand and GPS that would answer Grand
+**AC-9 An entered place stays until `Update GPS`.** Given Yosemite entered by hand and GPS that would answer Grand
 Canyon, when the page loads with the switch on, then Yosemite shows, still `Entered by hand`, and the app has not asked.
 When `Update GPS` is tapped, Grand Canyon replaces it with `GPS fix just now`. Had GPS failed, Yosemite would stay,
 tagged, with 002 AC-15's ending. Reopening the form on an entered place shows its coordinates and time zone.
@@ -95,15 +97,15 @@ the text and the chosen zone are still there, also when a new version is waiting
 
 ### Kept on the phone
 
-**AC-13 A refresh loses nothing.** (Q1) Given an entered place, the switch off and `Left` chosen, when the page is
-reloaded with the network off, then all three are as they were. With storage refused, each still works until the
+**AC-13 A refresh loses nothing.** Given an entered place, the switch off, `Left` and `Full dark` chosen, when
+the page is reloaded with the network off, then all four are as they were. With storage refused, each still works until the
 app is closed, and an entered place's line ends `can't be saved on this phone`.
 
 **AC-14 Today's users keep their place.** A fix saved by the current version shows as a GPS fix with its age.
 
 ### Within reach
 
-**AC-15 One bar, mirrored by hand.** (Q4) Every screen's actions are in one bar at the bottom. Settings offers
+**AC-15 One bar, mirrored by hand.** Every screen's actions are in one bar at the bottom. Settings offers
 `Left` and `Right` under `Handedness: which thumb the buttons sit by`, with `Right` at first; a choice moves the bar
 at once, on every screen. From the thumb's edge inward:
 
@@ -123,6 +125,34 @@ for both hands, wherever the page is scrolled: the bar is whole at the bottom ed
 least 44 px each way, and nothing on the page is out of reach behind it when scrolled to its end or focused. 002 AC-22
 (contrast, text size, fit) and AC-27 hold with the bar and on the new screen.
 
+### Dial focus
+
+**AC-17 The dial counts to the chosen pair.** (Q6) Settings offers `Sunset and sunrise`, `Last and first light`, `Horizon gone
+and back` and `Full dark` under `Dial focus: what the dial counts down to`, with the first chosen at first. A choice applies
+at once. At Grand Canyon on 2026-10-20 the dial's center and the two times at its rim are:
+
+| Focus | 17:00 | 21:30 | Rim |
+|---|---|---|---|
+| Sunset and sunrise | 002 AC-1 | 002 AC-2 | 5:46, 6:41 |
+| Last and first light | `Last light in` / `1h 12m` / `6:12 PM` | `First light in` / `8h 45m` / `6:15 AM` | 6:12, 6:15 |
+| Horizon gone and back | `Horizon gone in` / `1h 42m` / `6:42 PM` | `Horizon back in` / `8h 15m` / `5:45 AM` | 6:42, 5:45 |
+| Full dark | `Full dark in` / `2h 11m` / `7:11 PM` | `Full dark ends in` / `7h 45m` / `5:15 AM` | 7:11, 5:15 |
+
+It turns at its own dusk and dawn: with `Last and first light`, 18:00 shows `Last light in` / `12m`, 18:30 shows `First light in` /
+`11h 45m`, and 06:30 the next morning shows `Last light in` / `11h 41m` / `6:11 PM`, before the sun is up. The ring, its
+yellow, the moon, the hand, the table or list, the planner and the appearance are the same whatever the focus.
+
+**AC-18 No such dusk or dawn.** When the chosen level isn't crossed in the next 48 hours, the center says so:
+
+| Place, clock (local) | Focus | Center |
+|---|---|---|
+| Utqiagvik 2026-06-21 12:00 | Last and first light | `Still light` / `No dusk` / `in the next 48 hours` |
+| the same | Horizon gone and back | `Horizon visible` / `No dusk` / `in the next 48 hours` |
+| Fairbanks 2026-06-21 00:20 | Full dark | `Not fully dark` / `No dusk` / `in the next 48 hours` |
+| Longyearbyen 2026-12-21 12:00 | Last and first light | `Light is gone` / `No dawn` / `in the next 48 hours` |
+
+In these four the rim has no times.
+
 ## Experience
 
 **What changes in story 002.** Everything not named here stays as it is.
@@ -136,6 +166,7 @@ least 44 px each way, and nothing on the page is out of reach behind it when scr
 | AC-13, 14: the location screen has one way on | It adds `Enter coordinates` (AC-11) |
 | AC-17: `At your location, …` | For a GPS fix only (AC-5) |
 | AC-18, `U10 declined`: controls on top | In the bar. The month title stays on top and still opens the date picker, which is for far-off months |
+| *What Today says*, center; the rim's sunset and sunrise | The chosen focus's (AC-17, AC-18). The dial's spoken name gives the same two |
 | Settings and `Today` buttons in the headers | In the bar. The flat-horizon note is one line above Today's |
 
 **Which actions are frequent:** a new fix, opening the planner, stepping months, going back to Today. Those, and
@@ -145,6 +176,15 @@ frequent and stay where they are read. The planner's days are in the middle of t
 **Look:** `proposed-look.png`, with 002's colors and font. A filled button uses 002's `button` colors, with an
 outline in the text color in dark so it stands out; the others are outlined in `lines`. `Update GPS` and `Use my
 location` carry a target icon.
+
+**Settings,** in order: Location, Handedness, Dial focus, Appearance, Offline, About. The last three focuses add `Civil dusk and
+dawn`, `Nautical dusk and dawn` and `Astronomical dusk and dawn` in small text. Dial focus and Handedness are the same control
+as Appearance: a named group, one choice, applied at once and kept.
+
+**The dial's focus.** 002's rules for countdowns, weekdays, zones and `noon` or `midnight` giving way apply to every focus. A
+twilight's name is in the center's first line, so its third is the time alone. Near the poles `Horizon gone` and `Fully dark`,
+with `No dawn`, complete AC-18's set. The rim belongs to the night drawn, which changes at sunrise as before; between a
+twilight's dawn and sunrise the center already counts to the next dusk, so the two can differ by a few minutes.
 
 **Enter coordinates.** One text field, labeled `Latitude, longitude`, with autocorrect off; the phone's own list for `Time zone
 there`. Cancel goes back to where it was opened from.
@@ -177,8 +217,11 @@ known to be where the phone is. `Time of day` follows the sun at the place shown
 
 No source beyond story 001's. One place is kept, as now, and the latest replaces it.
 - **Stored on the phone:** the place (latitude, longitude, zone, when it was fixed or entered, and whether GPS or hand; the
-  accuracy only for GPS), the appearance, the switch and the hand. A stored place that doesn't say which is GPS.
-  An unreadable switch counts as on, an unreadable hand as `Right`.
+  accuracy only for GPS), the appearance, the switch, the hand and the dial focus. A stored place that doesn't say which is GPS.
+  An unreadable switch counts as on, an unreadable hand as `Right`,
+  an unreadable focus as `Sunset and sunrise`.
+- **The focus's countdown** is to the next crossing of story 001's level (civil, nautical or astronomical) after now, within 48
+  hours, found the same way as its `sun.until`; not from the night's window, which may hold only the last one.
 - **Precision:** coordinates are kept as typed and shown to 3 decimals.
 - **Reading coordinates:** two groups of one, two or three numbers, equally long: degrees, then minutes, then seconds. Only
   the last number of a group may have a decimal point; minutes and seconds are under 60. Letters, when present, are on both, one of N/S and
@@ -193,10 +236,22 @@ No source beyond story 001's. One place is kept, as now, and the latest replaces
 - UTM and MGRS (Q5), plus codes and map links.
 - Following the location as it moves, and any reminder that a fix is old beyond 002's tag.
 - A fix button in the planner.
+- Changing the dial's focus from the dial itself, and a focus on the moon.
 
 ## Decisions
 
+2026-12-27, product owner:
+- **Q1, the place and all settings are kept in the phone's local storage, not cookies.** The browser sends cookies to the web
+  host with every request, which would take the location off the phone (002 AC-24). (AC-13)
+- **Q2, the time zone of an entered place is picked from a list,** the phone's own first, nothing preselected. The lookup from
+  coordinates was wrong near zone borders and would double the app's code. (AC-8)
+- **Q3, an entered place stays until `Update GPS`,** also with the switch on. The tag is there for a place forgotten. (AC-9)
+- **Q4, the layout is approved** as in `proposed-look.png` of commit fba0413: one bar, mirrored by hand, with the coordinates at the
+  top opening `Enter coordinates`. The picture has since gained only the dial focus. (AC-15)
+- **Added: "let the user toggle between sunrise/set and the three dawn/dusks in settings as the dial focus."** (AC-17, 18)
+
 2026-12-27, designer:
+- **The dial's focus** uses the names in Today's table, with the astronomers' terms beside them, so one thing has one name.
 - **"GPS only fetches on page load or when the user actions it" is a requirement,** not a description: today the
   app also asks on every return. On an iPhone, returning to an app still in memory is not a page load, so after a drive
   the old place shows, with its age, until `Update GPS` is tapped.
@@ -208,7 +263,7 @@ No source beyond story 001's. One place is kept, as now, and the latest replaces
 - **A waiting version doesn't reload an open form.** Leaving to copy coordinates and returning is the form's main use,
   and the reload would wipe it.
 - **Size:** one PR is just possible and the product owner asked for it whole. If review shows it is too big, it splits
-  after AC-1 to 4 and 13 to 16 (GPS rule, settings, bar), with coordinates second.
+  in three, in this order: GPS rule, settings and bar (AC-1 to 4, 13 to 16); dial focus (AC-17, 18); coordinates.
 - **Test data:** the pre-push check refuses degrees, minutes and seconds written with single spaces or none, so examples
   use two spaces, and a test of the closed-up form must build its text.
 
@@ -216,31 +271,11 @@ No source beyond story 001's. One place is kept, as now, and the latest replaces
 
 All for the product owner.
 
-**Q1 Cookies, or the phone's local storage?** The app already keeps the last fix in the browser's local storage, which
-survives a refresh, closing the app and having no signal. A cookie would do the same, but the browser sends
-cookies to the web host (GitHub Pages) with every request, so your location would leave the phone; that breaks
-002 AC-24 and the README's "sends your location nowhere". Safari also deletes cookies a page writes after 7 days.
-(a) Local storage for the place and all settings. (b) Local storage for the place, cookies for the settings only.
-(c) Cookies for everything, and the privacy promise is withdrawn. *Recommended: (a).*
-
-**Q2 How does an entered place get its time zone?** Coordinates don't carry one, and a wrong one makes every time an hour
-or more off. (a) You pick it from a short list, your phone's zone first, nothing preselected: two extra taps, no
-added size. (b) The app fills it in from the coordinates and you can change it: no taps, but the small
-offline lookup it needs was wrong for about 3 in 100 random points in and around the contiguous US, mostly remote land near zone borders, and
-its 29 KB is more than all the app's code now (23 KB). (c) It starts on your phone's zone and you can change it: no taps, right when
-you are there, but silently wrong when planning a trip in another zone. *Recommended: (a), because entering
-coordinates is occasional and a wrong hour is hard to notice.*
-
-**Q3 After you enter a place, what should opening the app do?** (a) Keep the entered place, tagged `Entered by hand`,
-until you tap `Update GPS`, even with automatic GPS on. (b) With automatic GPS on, fetch GPS and replace it, so a refresh loses the
-entered place unless the setting is off. *Recommended: (a). Its risk is a place typed at home still showing on the
-trail, which the tag is there to catch.*
-
-**Q4 Is this layout right?** See `proposed-look.png`: one bar at the bottom of every screen, with the main action by your thumb,
-mirrored for the left hand. `Update GPS` is the filled button on Today. Tapping the coordinates at the top, now
-marked with a pencil, opens `Enter coordinates`. (a) Yes. (b) Yes, but with `Enter coordinates` in Today's bar too, which makes four buttons
-and leaves room only for icons on some. (c) Something else. *Recommended: (a).*
-
 **Q5 Which coordinate formats?** (a) Latitude and longitude in the three usual styles: decimal degrees, degrees and minutes, and degrees,
 minutes and seconds. (b) Those plus UTM and MGRS, the grids on USGS paper maps, which add conversion code and tests.
 *Recommended: (a) now; phones and web maps give latitude and longitude.*
+
+**Q6 What should the dial's focus change?** With, say, last and first light chosen: (a) The countdown in the middle and the two times at the
+rim change; the ring's colors stay, so yellow always means the sun is still up. (b) As (a), and the yellow part of the ring also runs on to
+the chosen dusk, so it matches the countdown but no longer shows where the sun sets. *Recommended: (a).* The second screen in
+`proposed-look.png` shows it.
