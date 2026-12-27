@@ -2,7 +2,7 @@
 // that begins that evening. Nothing is pending: the month is calculated when it is asked for.
 
 import { addDays, assertDate, civilDate, LAST_DATE } from '../civilTime';
-import type { Fix } from '../location';
+import { isEntered, type Spot } from '../location';
 import { skyDays, skyNow, type CivilDate, type Night, type SkyDay } from '../sky';
 import { bar, button } from './controls';
 import { moonDisk, smallDial } from './dial';
@@ -31,7 +31,7 @@ export function moveMonth(date: CivilDate, by: -1 | 1): CivilDate | null {
 }
 
 /** Today's date at the place, or null when the clock is outside the years the sky covers. */
-export function todayAt(fix: Fix, now: number): CivilDate | null {
+export function todayAt(fix: Spot, now: number): CivilDate | null {
   try {
     return skyNow(fix, new Date(now)).date;
   } catch (error) {
@@ -93,7 +93,7 @@ export function markDays(root: ParentNode, chosen: CivilDate, today: CivilDate):
   }
 }
 
-function nightDetail(fix: Fix, { night, daylight }: SkyDay, now: number): string {
+function nightDetail(fix: Spot, { night, daylight }: SkyDay, now: number): string {
   const { timeZone } = fix;
   const zone = zoneFor(timeZone, night);
   const evening = night.date;
@@ -108,7 +108,8 @@ function nightDetail(fix: Fix, { night, daylight }: SkyDay, now: number): string
     ['Daylight', lengthText(totalMs(daylight))],
   ];
   return `<h2>Night of ${dateText(evening, { weekday: 'short', month: 'short', day: 'numeric' })}</h2>`
-    + `<div class="where"><p><span class="fact">At your location,</span> <span class="fact">${degreesText(fix.latitude, fix.longitude)}</span></p>`
+    // A typed place is never called where the phone is.
+    + `<div class="where"><p>${isEntered(fix) ? '<span class="fact">At</span>' : '<span class="fact">At your location,</span>'} <span class="fact">${degreesText(fix.latitude, fix.longitude)}</span></p>`
     + `<p>${factsHtml(fixFacts(fix, now, zone))}</p></div>`
     + `<div class="facts-row">${moonDisk(night, fix.latitude)}<dl>${facts.map(([term, value]) => `<dt>${term}</dt> <dd>${value}</dd>`).join('')}</dl></div>`
     + sunTable(night, [`${weekday(evening)} evening`, `${weekday(morning)} morning`], [evening, morning],
@@ -119,7 +120,7 @@ function nightDetail(fix: Fix, { night, daylight }: SkyDay, now: number): string
 let drawn = { key: '', days: [] as SkyDay[], grid: '' };
 
 /** `chosen` and the clock must both be within the years the sky covers. */
-export function plannerParts(fix: Fix, chosen: CivilDate, now: number): Record<string, string> {
+export function plannerParts(fix: Spot, chosen: CivilDate, now: number): Record<string, string> {
   const title = `<span>${dateText(chosen, { month: 'long', year: 'numeric' })}</span>${downArrow}`;
   const month = chosen.slice(0, 7);
   const key = JSON.stringify([fix.latitude, fix.longitude, fix.timeZone, month]);

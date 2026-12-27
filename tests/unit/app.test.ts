@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { themeFor } from '../../src/app/appearance';
-import { daylightLeft, dialAngle, moonArcs, ringLayers } from '../../src/app/dial';
+import { daylightLeft, dialAngle, moonArcs, rimTimes, ringLayers } from '../../src/app/dial';
 import { dayLabel, moveMonth, plannerParts } from '../../src/app/planner';
 import { afterRequest, center, showsList, todayParts } from '../../src/app/today';
 import { ageText, countdownText, lengthText, moonHeading, moonUpText, zoneFor } from '../../src/app/words';
@@ -199,5 +199,28 @@ describe('appearance', () => {
   });
   test('with no place it follows the phone', () => {
     expect(theme(null, '2026-10-20T12:00:00-07:00', true)).toBe('dark');
+  });
+});
+
+describe('the dial focus', () => {
+  const night = (iso: string) => sky(canyon, iso);
+  const zone = (s: ReturnType<typeof night>) => zoneFor(canyon.timeZone, s.night);
+
+  test('counts to its own dusk and dawn, also before the sun is up', () => {
+    const at = '2026-10-21T06:30:00-07:00';
+    const s = night(at);
+    expect(center(s, ms(at), canyon.timeZone, zone(s), 'civil')).toEqual(['Last light in', '11h 41m', '6:11 PM']);
+  });
+
+  test('moves rim times that would overlap apart, dusk back and dawn on', () => {
+    // At 48.5° N the June solstice leaves only minutes of full dark, so the times start on top of each other.
+    const at = place(48.5, -122, 'America/Los_Angeles');
+    const { night: short } = sky(at, '2026-06-21T18:00:00-07:00');
+    const [dusk, dawn] = rimTimes(at.timeZone, short, 'astronomical');
+    const angle = dialAngle(at.timeZone, short);
+    const crossed = short.sun.astronomical;
+    if (crossed.state !== 'crosses') throw new Error('no full dark');
+    const apart = angle(crossed.rises.at(-1)!.getTime()) - angle(crossed.sets[0]!.getTime());
+    expect((dawn!.angle - dusk!.angle + 360) % 360).toBeGreaterThan((apart + 360) % 360);
   });
 });

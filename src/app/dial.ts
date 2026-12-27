@@ -3,7 +3,8 @@
 // It draws the engine's intervals and finds no crossing of its own.
 
 import { startOfDay, addDays } from '../civilTime';
-import { above, type Interval, type Night } from '../sky';
+import { above, type Interval, type Level, type Night } from '../sky';
+import { levelNames } from './table';
 import { clockText, shownMinute, type Zone, timeText } from './words';
 
 const HOUR = 3_600_000;
@@ -85,12 +86,49 @@ function point(radius: number, angle: number): [number, number] {
   return [175 - radius * Math.sin(radians), 175 + radius * Math.cos(radians)];
 }
 
-function text(radius: number, angle: number, words: string, look: string): string {
+/** Where a label on the rim is written: its baseline point and which end of it sits there. */
+function place(radius: number, angle: number): { x: number; y: number; anchor: 'start' | 'middle' | 'end' } {
   const [x, y] = point(radius, angle);
   const anchor = x > 179 ? 'start' : x < 171 ? 'end' : 'middle';
   // Below the center the text hangs from its point; above, it sits on it.
   const dy = 5 + 4 * Math.cos((angle * Math.PI) / 180);
-  return `<text class="${look}" x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}">${words}</text>`;
+  return { x, y: y + dy, anchor };
+}
+
+function text(radius: number, angle: number, words: string, look: string): string {
+  const { x, y, anchor } = place(radius, angle);
+  return `<text class="${look}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}">${words}</text>`;
+}
+
+const RIM_RADIUS = 149;
+
+/** Whether two rim times would run into each other; 9 a character and 19 high in the 350 box. */
+function collide(a: { angle: number; words: string }, b: { angle: number; words: string }): boolean {
+  const [p, q] = [a, b].map(({ angle, words }) => {
+    const { x, y, anchor } = place(RIM_RADIUS, angle);
+    const width = 9 * words.length;
+    const left = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2;
+    return { left, right: left + width, y };
+  }) as [{ left: number; right: number; y: number }, { left: number; right: number; y: number }];
+  return p.left < q.right && q.left < p.right && Math.abs(p.y - q.y) < 19;
+}
+
+/** The focus's dusk and dawn round the rim, moved apart, dusk back and dawn on, until both read. */
+export function rimTimes(timeZone: string, night: Night, focus: Level): { angle: number; words: string }[] {
+  const angle = dialAngle(timeZone, night);
+  const crossed = night.sun[focus];
+  if (crossed.state !== 'crosses') return [];
+  const rim = [crossed.sets[0], crossed.rises.at(-1)].map((at) => (at && {
+    angle: angle(shownMinute(at)), words: clockText(timeZone, shownMinute(at)).replace(/ [AP]M$/, ''),
+  }));
+  const [dusk, dawn] = rim;
+  if (dusk && dawn) {
+    for (let step = 0; step < 90 && collide(dusk, dawn); step++) {
+      dusk.angle -= 1;
+      dawn.angle += 1;
+    }
+  }
+  return rim.filter((label) => label !== undefined);
 }
 
 /** How wide the moonlight arc is, in the 350 box: 6 keeps a thin moon 5 px wide on a narrow phone. */
@@ -98,16 +136,13 @@ export const moonWidth = (illuminated: number): number => 6 + 8 * illuminated;
 
 export function dial(
   timeZone: string, night: Night, sun: { isUp: boolean; until: Date | null }, now: number, zone: Zone,
+  focus: Level = 'horizon',
 ): string {
   const angle = dialAngle(timeZone, night);
   const ring = (arc: Arc, look: string, width = 28) => stroke(175, 124, width, arc, look);
   const width = moonWidth(night.phase.illuminated);
   const left = daylightLeft(timeZone, night, sun, now);
   const moons = moonArcs(timeZone, night, now);
-  const { horizon } = night.sun;
-  const sunset = horizon.state === 'crosses' ? horizon.sets[0] : undefined;
-  const sunrise = horizon.state === 'crosses' ? horizon.rises.at(-1) : undefined;
-
   const parts = ringLayers(timeZone, night).map((layer) => ring(layer, `ring-${layer.shade}`));
   if (left) parts.push(ring(grown(left, 0.45), 'ring-left-edge', 30), ring(left, 'ring-left'));
 
@@ -134,18 +169,20 @@ export function dial(
   parts.push(`<path class="hand-edge" ${hand} stroke-width="9"/>`);
   parts.push(`<path class="hand" ${hand} stroke-width="4" stroke-linecap="round"/>`);
 
-  const rim = [sunset, sunrise].flatMap((at) => (at ? [{ at, angle: angle(shownMinute(at)) }] : []));
+  const rim = rimTimes(timeZone, night, focus);
   const near = (target: number) => rim.some((r) => Math.abs(((r.angle - target + 540) % 360) - 180) <= 20);
   if (!near(180)) parts.push(text(153, 180, 'noon', 'hour-label'));
   if (!near(0)) parts.push(text(155, 0, 'midnight', 'hour-label'));
-  for (const { at, angle: where } of rim) {
-    parts.push(text(149, where, clockText(timeZone, shownMinute(at)).replace(/ [AP]M$/, ''), 'rim-label'));
-  }
+  for (const { angle: where, words } of rim) parts.push(text(RIM_RADIUS, where, words, 'rim-label'));
 
   const times = (at: Date) => timeText(at, timeZone, zone);
+  const crossed = night.sun[focus];
+  const dusk = crossed.state === 'crosses' ? crossed.sets[0] : undefined;
+  const dawn = crossed.state === 'crosses' ? crossed.rises.at(-1) : undefined;
+  const level = levelNames(focus);
   const names = [
-    sunset ? `Sunset ${times(sunset)}` : 'No sunset',
-    sunrise ? `sunrise ${times(sunrise)}` : 'no sunrise',
+    dusk ? `${level.dusk} ${times(dusk)}` : `No ${level.dusk.toLowerCase()}`,
+    dawn ? `${level.dawn.toLowerCase()} ${times(dawn)}` : `no ${level.dawn.toLowerCase()}`,
     night.moonlit.length
       ? `moonlight ${night.moonlit.map((i) => `${times(i.start)} to ${times(i.end)}`).join(' and ')}`
       : 'no moonlight',

@@ -1,8 +1,9 @@
-// Settings: when to ask GPS, the hand, the appearance, whether the app is ready for no signal, and what the times assume.
+// Settings: when to ask GPS, the hand, the dial's focus, the appearance, whether the app is ready for no signal, and what the times assume.
 
 import { MODES, type Mode } from './appearance';
 import { bar, button, choiceGroup, toggle } from './controls';
 import { chevron } from './icons';
+import { LEVELS } from './table';
 import type { Preferences } from './preferences';
 
 const LABELS: Record<Mode, [string, string]> = {
@@ -26,6 +27,10 @@ export function settingsScreen(preferences: Preferences, offlineReady: boolean, 
 ${choiceGroup({
     name: 'hand', legend: 'Handedness: which thumb the buttons sit by', row: true, chosen: preferences.hand,
     choices: [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }],
+  })}
+${choiceGroup({
+    name: 'focus', legend: 'Dial focus: what the dial counts down to', chosen: preferences.focus,
+    choices: LEVELS.map(({ level, choice, term }) => ({ value: level, label: choice, about: term })),
   })}
 ${choiceGroup({
     name: 'appearance', legend: 'Appearance', chosen: preferences.appearance,

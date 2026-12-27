@@ -1,4 +1,4 @@
-/* One stylesheet for the four screens. Colors are named as the story's Look table names them. */
+/* One stylesheet for every screen. Colors are named as the story's Look table names them. */
 
 @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url('/fonts/barlow-500.woff2') format('woff2'); }
 @font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url('/fonts/barlow-600.woff2') format('woff2'); }
@@ -28,7 +28,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, html:root { background: var(--bg); scroll-padding-bottom: var(--bar-height); }
 body { color: var(--ink); font: 500 16px/1.3 Barlow, 'Helvetica Neue', Arial, sans-serif; -webkit-text-size-adjust: 100%; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -77,11 +77,12 @@ small { font-size: 14px; font-weight: 500; color: var(--sub); }
 .today { justify-content: space-between; gap: 6px; }
 .today header { display: flex; }
 .horizon { font-size: 14px; line-height: 17px; color: var(--sub); padding: 6px 0; }
-.location { display: flex; gap: 6px; text-align: left; font-size: 15px; font-weight: 600; color: var(--sub); min-height: 44px; align-items: flex-start; padding-top: 3px; }
+.location { display: flex; max-width: 100%; gap: 6px; text-align: left; font-size: 15px; font-weight: 600; color: var(--sub); min-height: 44px; align-items: flex-start; padding-top: 3px; }
 .location .facts { display: block; font-size: 14px; }
 .location strong { color: var(--ink); }
 .fact { display: inline-block; }
 .fact .old { background: var(--old); color: var(--old-text); border-radius: 4px; padding: 0 5px; font-weight: 700; display: inline-block; }
+.pencil { flex: none; width: 15px; height: 15px; margin: 2px 0 0 2px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .pin { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 
 .dial { position: relative; width: 100%; max-width: 350px; aspect-ratio: 1; margin: 0 auto; display: grid; }
@@ -207,6 +208,17 @@ legend, .settings h2 { width: 100%; font-size: 14px; font-weight: 600; color: va
 .settings section p { padding-top: 14px; font-size: 17px; line-height: 23px; }
 .settings .version { padding-top: 0; color: var(--sub); }
 .settings .bar { margin-top: auto; }
+
+/* Enter coordinates */
+.enter { gap: 20px; }
+.enter h1 { font-size: 30px; line-height: 34px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 14px; font-weight: 600; color: var(--sub); }
+.field input, .field select { width: 100%; min-height: 48px; padding: 0 12px; border: 2px solid var(--sub); border-radius: 12px; background: var(--bg); font-size: 18px; }
+.field [aria-invalid='true'] { border-color: var(--ink); border-width: 3px; }
+.field p:empty { display: none; }
+.hint { font-size: 16px; color: var(--sub); }
+.error { font-size: 16px; font-weight: 700; }
 
 /* A phone on its side: the dial stays put on one half while everything else, if it must, scrolls.
    The dial is away from the thumb, so the bar is under it. */

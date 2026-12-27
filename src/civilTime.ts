@@ -31,6 +31,12 @@ function wallClock(timeZone: string, ms: number): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
+/** How far ahead of UTC the zone's clocks are at an instant. */
+export function offsetHours(timeZone: string, ms: number): number {
+  const second = Math.floor(ms / 1000) * 1000;
+  return (Date.parse(`${wallClock(timeZone, second)}Z`) - second) / HOUR;
+}
+
 export function civilDate(timeZone: string, ms: number): CivilDate {
   return wallClock(timeZone, ms).slice(0, 10);
 }

@@ -1,10 +1,11 @@
-// The app's state and its events: which screen is shown, the fix in use, when to ask for a new one
+// The app's state and its events: which screen is shown, the place in use, when to ask for a new one
 // and when to redraw.
 // Each screen is a function from state to HTML; nothing here calculates a sky or words a phrase.
 
-import { locate, savedFix, type Fix, type FixFailure } from '../location';
+import { isEntered, locate, savedFix, saveSpot, type FixFailure, type Spot } from '../location';
 import { themeFor } from './appearance';
 import './app.css';
+import { coordinatesEdited, enterScreen, submitPlace, zoneEdited } from './enterScreen';
 import { locationScreen } from './locationScreen';
 import { registerOffline } from './offline';
 import { isPlannable, markDays, moveMonth, plannerFrame, plannerParts, todayAt, wrongClockFrame } from './planner';
@@ -15,7 +16,7 @@ import { afterRequest, todayFrame, todayParts, type FixNote } from './today';
 
 const RESUME_KEY = 'trail-light.resume';
 
-type Screen = 'home' | 'planner' | 'settings'; // home is Today, or the location screen without a fix
+type Screen = 'home' | 'planner' | 'settings' | 'enter'; // home is Today, or the location screen without a place
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const storage = phoneStorage();
@@ -24,8 +25,9 @@ const standalone = window.matchMedia('(display-mode: standalone)').matches
   || (navigator as { standalone?: boolean }).standalone === true;
 const version = document.querySelector<HTMLMetaElement>('meta[name=version]')?.content || 'dev';
 
-let fix: Fix | null = savedFix(storage);
+let fix: Spot | null = savedFix(storage);
 const preferences = loadPreferences(storage);
+const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 let screen: Screen = 'home';
 let chosen = ''; // the planner's date
 let note: FixNote = null;
@@ -72,6 +74,7 @@ function render(): void {
     shown = frame;
     parts = {};
     if (screen === 'settings') app.innerHTML = settingsScreen(preferences, offlineReady, version);
+    else if (screen === 'enter') app.innerHTML = enterScreen(fix, Date.now(), phoneZone());
     else if (screen === 'planner') app.innerHTML = today ? plannerFrame() : wrongClockFrame();
     else if (fix) app.innerHTML = todayFrame();
     else app.innerHTML = locationScreen(finding ? 'finding' : failure ?? 'first', standalone);
@@ -86,7 +89,7 @@ function render(): void {
       arrow.disabled = !moveMonth(chosen, Number(arrow.dataset.by) as -1 | 1);
     }
   } else if (screen === 'home' && fix) {
-    fill(todayParts(fix, Date.now(), note));
+    fill(todayParts(fix, Date.now(), note, preferences.focus));
     // Not `disabled`, which would drop the button's focus.
     app.querySelector('[data-action=locate]')!.setAttribute('aria-disabled', String(finding));
   }
@@ -121,7 +124,7 @@ async function findFix(): Promise<void> {
   const found = await locate({
     geolocation: navigator.geolocation,
     storage,
-    timeZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timeZone: phoneZone,
     signal: request.signal,
   });
   finding = false;
@@ -130,6 +133,28 @@ async function findFix(): Promise<void> {
   if (found.state === 'current') void navigator.storage?.persist?.(); // ask not to be evicted
   render();
 }
+
+/** A typed place takes over at once, so an answer still on its way is dropped. */
+function showEntered(spot: Spot): void {
+  request?.abort();
+  finding = false;
+  failure = null;
+  fix = spot;
+  note = saveSpot(storage, spot) ? null : 'unsaved';
+  show('home');
+}
+
+app.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const spot = submitPlace(event.target as HTMLFormElement, Date.now());
+  if (spot) showEntered(spot);
+});
+
+app.addEventListener('input', (event) => {
+  const { name, form } = event.target as HTMLInputElement;
+  if (name === 'coordinates') coordinatesEdited(form!);
+  else if (name === 'zone') zoneEdited(form!);
+});
 
 app.addEventListener('click', (event) => {
   const target = event.target as HTMLElement;
@@ -147,6 +172,7 @@ app.addEventListener('click', (event) => {
   }
   else if (action === 'settings') show('settings');
   else if (action === 'today') show('home');
+  else if (action === 'enter') show('enter');
   else if (action === 'planner' && fix) {
     chosen = ''; // today, once the planner knows it
     show('planner');
@@ -185,7 +211,8 @@ function tick(): void {
 }
 
 function resume(): void {
-  if (offline.newVersionWaiting()) {
+  // Leaving to copy coordinates is the form's main use, and a reload would wipe it.
+  if (offline.newVersionWaiting() && screen !== 'enter') {
     try {
       sessionStorage.setItem(RESUME_KEY, JSON.stringify({ screen, chosen, finding }));
     } catch { /* then it reopens on Today */ }
@@ -231,4 +258,5 @@ applyHand();
 render();
 tick();
 void checkOffline();
-if (unanswered || (fix && preferences.findOnOpen === 'on')) void findFix();
+// A typed place stays until Update GPS is tapped.
+if (unanswered || (fix && !isEntered(fix) && preferences.findOnOpen === 'on')) void findFix();

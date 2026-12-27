@@ -4,6 +4,7 @@
 import { sliders } from './icons';
 
 export function button({ action, label = '', icon = '', kind = 'outlined', name, look, data = {}, disabled }: {
+  /** `submit` sends its form, which main.ts hears as a submit rather than by name. */
   action: string;
   label?: string;
   icon?: string;
@@ -16,12 +17,12 @@ export function button({ action, label = '', icon = '', kind = 'outlined', name,
 }): string {
   const attributes = [
     `class="button ${kind}${look ? ` ${look}` : ''}"`,
-    `data-action="${action}"`,
+    ...(action === 'submit' ? [] : [`data-action="${action}"`]),
     ...Object.entries(data).map(([key, value]) => `data-${key}="${value}"`),
     ...(name ? [`aria-label="${name}"`] : []),
     ...(disabled ? ['disabled'] : []),
   ];
-  return `<button type="button" ${attributes.join(' ')}>${icon}${label}</button>`;
+  return `<button type="${action === 'submit' ? 'submit' : 'button'}" ${attributes.join(' ')}>${icon}${label}</button>`;
 }
 
 export const settingsButton = button({ action: 'settings', kind: 'icon', icon: sliders, name: 'Settings' });
@@ -52,3 +53,22 @@ export function choiceGroup({ name, legend, choices, chosen, row }: {
 
 export const toggle = ({ name, label, about = '', on }: { name: string; label: string; about?: string; on: boolean }): string =>
   control('checkbox', name, 'on', label, about, on);
+
+/**
+ * A labeled control with room under it for what was read and what is wrong. `control` is given the
+ * attributes that tie it to both.
+ */
+export function field({ name, label, control }: {
+  name: string;
+  label: string;
+  control: (attributes: string) => string;
+}): string {
+  return `<div class="field"><label for="${name}">${label}</label>${control(`id="${name}" name="${name}" aria-describedby="${name}-hint ${name}-error"`)}`
+    + `<p class="hint" id="${name}-hint" aria-live="polite"></p><p class="error" id="${name}-error"></p></div>`;
+}
+
+/** Writes a field's hint or error; an empty one takes no room. */
+export function note(root: ParentNode, name: string, kind: 'hint' | 'error', words: string): void {
+  root.querySelector(`#${name}-${kind}`)!.textContent = words;
+  if (kind === 'error') root.querySelector(`#${name}`)!.setAttribute('aria-invalid', String(words !== ''));
+}

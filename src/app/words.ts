@@ -45,7 +45,7 @@ function zoneName(timeZone: string, ms: number, timeZoneName: 'short' | 'long' |
 }
 
 /** 'UTC−7', 'UTC+5:45' */
-function offsetText(timeZone: string, ms: number): string {
+export function offsetText(timeZone: string, ms: number): string {
   const offset = zoneName(timeZone, ms, 'shortOffset').replace('GMT', '').replace('-', '−');
   return `UTC${offset || '+0'}`;
 }

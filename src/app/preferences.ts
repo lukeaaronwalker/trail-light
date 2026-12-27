@@ -1,12 +1,14 @@
 // The settings kept on the phone: each one's values and the one it starts with. Anything else that
 // is stored, or nothing readable, counts as never chosen. The place is kept by location.ts.
 
+import { LEVELS } from './table';
 import { MODES } from './appearance';
 
 const SETTINGS = {
   appearance: { values: MODES, initial: 'timeOfDay' },
   findOnOpen: { values: ['on', 'off'], initial: 'on' },
   hand: { values: ['left', 'right'], initial: 'right' },
+  focus: { values: LEVELS.map(({ level }) => level), initial: 'horizon' },
 } as const;
 
 type Name = keyof typeof SETTINGS;
@@ -25,7 +27,7 @@ export function loadPreferences(storage: Pick<Storage, 'getItem'>): Preferences 
       return valid(name, null);
     }
   };
-  return { appearance: read('appearance'), findOnOpen: read('findOnOpen'), hand: read('hand') };
+  return { appearance: read('appearance'), findOnOpen: read('findOnOpen'), hand: read('hand'), focus: read('focus') };
 }
 
 export const isPreference = (name: string): name is Name => Object.hasOwn(SETTINGS, name);

@@ -12,7 +12,7 @@ function memory(start: Record<string, string> = {}) {
   };
 }
 
-const unset = { appearance: 'timeOfDay', findOnOpen: 'on', hand: 'right' };
+const unset = { appearance: 'timeOfDay', findOnOpen: 'on', hand: 'right', focus: 'horizon' };
 
 describe('the kept settings', () => {
   test('start as the story says, also when unreadable or refused', () => {
@@ -25,7 +25,7 @@ describe('the kept settings', () => {
     const preferences = loadPreferences(storage);
     choose(storage, preferences, 'findOnOpen', 'off');
     choose(storage, preferences, 'hand', 'left');
-    expect(loadPreferences(storage)).toEqual({ appearance: 'dark', findOnOpen: 'off', hand: 'left' });
+    expect(loadPreferences(storage)).toEqual({ appearance: 'dark', findOnOpen: 'off', hand: 'left', focus: 'horizon' });
   });
   test('still apply when storage refuses the write', () => {
     const preferences = loadPreferences(memory());

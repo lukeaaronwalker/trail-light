@@ -1,28 +1,34 @@
 // The evening-and-morning table of sun times, shared by Today and the planner, and the one home of
-// what each of the four levels is called.
+// what each of the four levels is called, wherever it is named.
 
-import type { Night } from '../sky';
+import type { Level, Night } from '../sky';
 
 export interface Cell { time: string; note?: string }
 
 export const LEVELS = [
   {
     level: 'horizon', dot: 'left', name: 'Sunset / sunrise', sub: '', dawn: 'Sunrise',
+    dusk: 'Sunset', above: 'Sun is up', below: 'Sun is down', choice: 'Sunset and sunrise', term: '',
     staysAbove: 'Sun stays up', staysBelow: 'Sun stays down',
   },
   {
     level: 'civil', dot: 'civil', name: 'Last / first light', sub: 'civil', dawn: 'First light',
+    dusk: 'Last light', above: 'Still light', below: 'Light is gone', choice: 'Last and first light', term: 'Civil dusk and dawn',
     staysAbove: 'Light all night', staysBelow: 'No first light',
   },
   {
     level: 'nautical', dot: 'nautical', name: 'Horizon gone / back', sub: 'nautical', dawn: 'Horizon back',
+    dusk: 'Horizon gone', above: 'Horizon visible', below: 'Horizon gone', choice: 'Horizon gone and back', term: 'Nautical dusk and dawn',
     staysAbove: 'Horizon stays visible', staysBelow: 'Horizon stays gone',
   },
   {
     level: 'astronomical', dot: 'astro', name: 'Full dark starts / ends', sub: 'astronomical', dawn: 'Full dark ends',
+    dusk: 'Full dark', above: 'Not fully dark', below: 'Fully dark', choice: 'Full dark', term: 'Astronomical dusk and dawn',
     staysAbove: 'Never fully dark', staysBelow: 'Fully dark throughout',
   },
 ] as const;
+
+export const levelNames = (level: Level) => LEVELS.find((row) => row.level === level)!;
 
 const cellHtml = ({ time, note }: Cell) => `<td><b>${time}</b>${note ? `<small>${note}</small>` : ''}</td>`;
 

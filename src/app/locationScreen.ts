@@ -26,6 +26,6 @@ export function locationScreen(state: LocationState, standalone: boolean): strin
 <div class="ask"><h1 tabindex="-1">${heading}</h1><p>${body}</p>
 ${button({ action: 'locate', kind: 'filled', look: 'wide', icon: target, label, disabled: state === 'finding' })}</div>
 ${note}
-${bar([settingsButton])}
+${bar([button({ action: 'enter', label: 'Enter coordinates' }), settingsButton])}
 </div>`;
 }
