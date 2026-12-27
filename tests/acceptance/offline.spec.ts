@@ -158,7 +158,11 @@ async function threeScreens(page: Page) {
   return { today, planner, settings };
 }
 
-/** Where two pictures differ and by how much, or 'nowhere': a bare "not equal" can't be diagnosed from a CI log. */
+/**
+ * Where two pictures visibly differ and by how much, or 'nowhere'. Drawing the same page twice can
+ * round the edge of a curve differently: GitHub's machine moved one pixel by 5 shades of 255, so up
+ * to 8, which no eye can see, counts as the same.
+ */
 const differences = (page: Page, before: Buffer, after: Buffer) => page.evaluate(async (pictures) => {
   const [a, b] = await Promise.all(pictures.map(async (base64) => {
     const picture = new Image();
@@ -176,7 +180,7 @@ const differences = (page: Page, before: Buffer, after: Buffer) => page.evaluate
   let most = 0;
   for (let i = 0; i < a!.data.length; i += 4) {
     const by = Math.max(...[0, 1, 2].map((c) => Math.abs(a!.data[i + c]! - b!.data[i + c]!)));
-    if (by === 0) continue;
+    if (by <= 8) continue;
     xs.push((i / 4) % a!.width);
     ys.push(Math.floor(i / 4 / a!.width));
     most = Math.max(most, by);
@@ -205,8 +209,8 @@ for (const base of ['/', '/trail-light/']) {
       expect.soft(offline[screen].text, screen).toBe(online[screen].text);
       const where = await differences(again, online[screen].image, offline[screen].image);
       if (where !== 'nowhere') {
-        await test.info().attach(`${screen} online`, { body: online[screen].image, contentType: 'image/png' });
-        await test.info().attach(`${screen} offline`, { body: offline[screen].image, contentType: 'image/png' });
+        writeFileSync(test.info().outputPath(`${screen}-online.png`), online[screen].image);
+        writeFileSync(test.info().outputPath(`${screen}-offline.png`), offline[screen].image);
       }
       expect.soft(where, `where ${screen} looks different offline`).toBe('nowhere');
     }
