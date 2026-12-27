@@ -32,7 +32,8 @@ npm run test:acceptance   # calculations, then the built app in a browser
 
 The app sends your location nowhere: it is used and kept on the phone. This repository is public, so
 `npm install` turns on a pre-push check that refuses emails, phone numbers, addresses, precise coordinates,
-photos and the like. CI runs it again over the whole history.
+photos and the like. CI runs it again over the whole history. Commits must carry a username and GitHub's
+no-reply email address, contributors' too.
 
 ## License
 

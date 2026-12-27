@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPrivate, isNoReply, refuseFile } from '../../scripts/privacy';
+import { findPrivate, isNoReply, isUsername, refuseFile } from '../../scripts/privacy';
 
 // Joined here so that this file doesn't hold what the check refuses.
 const at = '@';
@@ -19,6 +19,7 @@ describe('findPrivate', () => {
     ['street address', `12 North Trail ${'Road'}`],
     ['precise coordinates', `36.${10000}, -112.${10000}`],
     ['precise coordinates', `latitude: 36.${12345}`],
+    ['precise coordinates', `36° 6' ${12}" N`],
     ['home folder path', `/${'Users'}/someone/app`],
     ['home folder path', `C:\\${'Users'}\\someone`],
     ['private key', `-----BEGIN RSA ${'PRIVATE'} KEY-----`],
@@ -36,6 +37,9 @@ describe('findPrivate', () => {
     'uses: actions/checkout@v7',
     '2027-09-11T22:40:00.000Z',
     '0.2126 * r + 0.7152 * g',
+    'src="image@2x.png"',
+    'M12.3456,7.8901 L 22.3456,17.8901',
+    'translate(12.3456, 7.8901)',
   ])('allows %j', (text) => {
     expect(findPrivate(text)).toEqual([]);
   });
@@ -48,11 +52,18 @@ it('accepts only no-reply addresses for authors', () => {
   expect(isNoReply(`noreply@anthropic.com.mail${at}mail.test`)).toBe(false);
 });
 
+it('takes a name with a space for a full name', () => {
+  expect(isUsername('someone')).toBe(true);
+  expect(isUsername('Some One')).toBe(false);
+});
+
 it('refuses files that can carry secrets, tracks or a location', () => {
-  for (const path of ['.env', 'a/.env.local', 'key.pem', 'trip.gpx', 'docs/IMG_1.HEIC', 'photo.jpg']) {
+  for (const path of ['.env', 'a/.env.local', 'key.pem', 'trip.gpx', 'docs/IMG_1.HEIC', 'photo.jpg',
+    'id_rsa', '.npmrc', 'prod.env', 'AuthKey.p8', 'service-account.json', 'notes.docx']) {
     expect(refuseFile(path, Buffer.alloc(0)), path).not.toBeNull();
   }
   expect(refuseFile('shot.png', png('eXIf'))).toContain('eXIf');
   expect(refuseFile('shot.png', png('IDAT'))).toBeNull();
+  expect(refuseFile('.env.example', Buffer.from('x'))).toBeNull();
   expect(refuseFile('src/sky.ts', Buffer.from('x'))).toBeNull();
 });
