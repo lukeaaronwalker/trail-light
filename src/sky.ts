@@ -187,7 +187,7 @@ function moonIsUp(at: Date, observer: Observer): boolean {
 }
 
 /** The parts of a window with the body above the level. */
-function above(crossed: Crossings, { start, end }: Interval): Interval[] {
+export function above(crossed: Crossings, { start, end }: Interval): Interval[] {
   if (crossed.state === 'staysBelow') return [];
   if (crossed.state === 'staysAbove') return [{ start, end }];
   const events = [
