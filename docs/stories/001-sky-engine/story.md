@@ -289,6 +289,11 @@ Astronomical Applications Department, which rounds to the minute):
 - **The zone is the phone's at the time of the fix.** Near a zone border with no signal the phone may
   be an hour off, and so will the times; the screen can show the zone's name.
 
+- **2026-12-27, PM: a zone about 12 h off the longitude can skip or repeat one date a year** (a phone
+  zone lagging behind travel). Accepted: every shown clock time is already wrong then. The UI must show
+  the zone's name.
+- **2026-12-27, PM: the small CI workflow is in scope,** because the story's checks need to run on its PR.
+
 ## Questions
 
 None.
