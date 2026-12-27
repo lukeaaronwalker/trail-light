@@ -158,6 +158,33 @@ async function threeScreens(page: Page) {
   return { today, planner, settings };
 }
 
+/** Where two pictures differ and by how much, or 'nowhere': a bare "not equal" can't be diagnosed from a CI log. */
+const differences = (page: Page, before: Buffer, after: Buffer) => page.evaluate(async (pictures) => {
+  const [a, b] = await Promise.all(pictures.map(async (base64) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${base64}`;
+    await picture.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [picture.width, picture.height];
+    const pen = canvas.getContext('2d')!;
+    pen.drawImage(picture, 0, 0);
+    return pen.getImageData(0, 0, picture.width, picture.height);
+  }));
+  if (a!.width !== b!.width || a!.height !== b!.height) return `${a!.width}x${a!.height} became ${b!.width}x${b!.height}`;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  let most = 0;
+  for (let i = 0; i < a!.data.length; i += 4) {
+    const by = Math.max(...[0, 1, 2].map((c) => Math.abs(a!.data[i + c]! - b!.data[i + c]!)));
+    if (by === 0) continue;
+    xs.push((i / 4) % a!.width);
+    ys.push(Math.floor(i / 4 / a!.width));
+    most = Math.max(most, by);
+  }
+  return xs.length === 0 ? 'nowhere'
+    : `${xs.length} pixels, by up to ${most} of 255, in x ${Math.min(...xs)}-${Math.max(...xs)}, y ${Math.min(...ys)}-${Math.max(...ys)}`;
+}, [before.toString('base64'), after.toString('base64')]);
+
 for (const base of ['/', '/trail-light/']) {
   test(`AC-23: served from ${base}, all three screens work the same with no network`, async ({ browser }) => { // AC-23
     const site = await host(buildA, base);
@@ -176,7 +203,12 @@ for (const base of ['/', '/trail-light/']) {
     expect(await loadedFonts(again), 'Barlow offline').toBeGreaterThan(0);
     for (const screen of ['today', 'planner', 'settings'] as const) {
       expect.soft(offline[screen].text, screen).toBe(online[screen].text);
-      expect.soft(offline[screen].image.equals(online[screen].image), `${screen} looks the same`).toBe(true);
+      const where = await differences(again, online[screen].image, offline[screen].image);
+      if (where !== 'nowhere') {
+        await test.info().attach(`${screen} online`, { body: online[screen].image, contentType: 'image/png' });
+        await test.info().attach(`${screen} offline`, { body: offline[screen].image, contentType: 'image/png' });
+      }
+      expect.soft(where, `where ${screen} looks different offline`).toBe('nowhere');
     }
     await again.reload();
     await shows(again, 'Daylight left');
