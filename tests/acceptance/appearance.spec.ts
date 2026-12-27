@@ -252,7 +252,8 @@ for (const mode of ['Light', 'Dark'] as const) {
       await backToToday(page).click();
       await shows(page, '1% lit');
       const moon = await moonMark(page, mode, 270, 350);
-      expect(moon.width, 'width in px').toBeGreaterThanOrEqual(5);
+      // Rounded only to drop floating-point dust from adding up thirds of a pixel.
+      expect(Math.round(moon.width * 1000) / 1000, 'width in px').toBeGreaterThanOrEqual(5);
     });
   }
 }

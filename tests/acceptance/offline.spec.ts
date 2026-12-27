@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { extname, join, relative, resolve } from 'node:path';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 import {
   AC1, backToToday, expect, openPhone, openPlanner, screenText, settingsButton, shows, test, visible, type Phone,
 } from './app';
@@ -456,37 +456,76 @@ for (const signal of ['the app is returned to', 'the signal comes back']) {
   });
 }
 
-test('AC-23: with its saved files deleted it does not say it is ready, and refills with a signal', async ({ browser }) => { // AC-23
+/** A is ready, then the phone empties what it saved; `page` stays open. */
+async function evicted(browser: Browser) {
   const site = await host(buildA);
   const { page, context } = await phoneAt(browser, site);
   await ready(page);
   await settled(page);
-  await page.close();
-  const eraser = await context.newPage();
-  await eraser.goto(site.url);
-  await shows(eraser, 'Daylight left');
-  await eraser.evaluate(async () => { for (const key of await caches.keys()) await caches.delete(key); });
-  await eraser.close();
+  await backToToday(page).click();
+  await page.evaluate(async () => { for (const key of await caches.keys()) await caches.delete(key); });
+  return { site, page, context };
+}
 
-  site.broken = (path) => /icon-512.*\.png$/.test(path); // the refill can't finish yet
+async function worksOffline(site: Site, context: BrowserContext) {
+  await site.stop();
+  await context.setOffline(true);
+  const offline = await context.newPage();
+  await forgetHttpCache(offline);
+  await offline.goto(site.url);
+  await shows(offline, 'Daylight left');
+  expect(await loadedFonts(offline)).toBeGreaterThan(0);
+}
+
+test('AC-23: with its saved files deleted it does not say it is ready', async ({ browser }) => { // AC-23
+  const { site, page, context } = await evicted(browser);
+  site.broken = () => true; // nothing can be fetched again
+  await openSettings(page);
+  await settingsSays(page, NOT_READY);
+  expect(await screenText(page)).not.toContain('Ready to use offline');
+  await context.close();
+  await site.stop();
+});
+
+test('AC-23: deleted files are filled again at the next opening with a signal', async ({ browser }) => { // AC-23
+  const { site, page, context } = await evicted(browser);
+  await page.close();
   const again = await context.newPage();
+  await forgetHttpCache(again);
   await again.goto(site.url);
   await openSettings(again);
-  await again.waitForTimeout(700);
-  await again.clock.runFor(1000);
-  await shows(again, NOT_READY);
-  expect(await screenText(again)).not.toContain('Ready to use offline');
+  await settingsSays(again, 'Ready to use offline');
+  await worksOffline(site, context);
+  await context.close();
+});
 
+test('AC-23: left open with a signal, deleted files are filled again', async ({ browser }) => { // AC-23
+  const { site, page, context } = await evicted(browser);
+  await openSettings(page);
+  await settingsSays(page, NOT_READY);
+  await visible(page, false);
+  await visible(page, true);
+  await settingsSays(page, 'Ready to use offline');
+  await worksOffline(site, context);
+  await context.close();
+});
+
+test('AC-23: a refill that failed is tried again on return', async ({ browser }) => { // AC-23
+  const { site, page, context } = await evicted(browser);
+  await page.close();
+  site.broken = (path) => /icon-512.*\.png$/.test(path); // the first refill can't finish
+  const again = await context.newPage();
+  await forgetHttpCache(again);
+  await again.goto(site.url);
+  await openSettings(again);
+  await expect.poll(() => site.hits.some((h) => h.status === 503), { timeout: 8000 }).toBe(true);
+  await again.waitForTimeout(500);
+  await settingsSays(again, NOT_READY);
   site.broken = null;
   await visible(again, false);
   await visible(again, true);
   await settingsSays(again, 'Ready to use offline');
-  await site.stop();
-  await context.setOffline(true);
-  const offline = await context.newPage();
-  await offline.goto(site.url);
-  await shows(offline, 'Daylight left');
-  expect(await loadedFonts(offline)).toBeGreaterThan(0);
+  await worksOffline(site, context);
   await context.close();
 });
 
