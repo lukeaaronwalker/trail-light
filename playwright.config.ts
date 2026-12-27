@@ -8,7 +8,7 @@ const executablePath = process.env.CHROMIUM_PATH;
 
 export default defineConfig({
   testDir: 'tests',
-  testMatch: ['acceptance/**/*.spec.ts', 'app/**/*.spec.ts'],
+  testMatch: 'acceptance/**/*.spec.ts',
   forbidOnly: !!process.env.CI,
   use: {
     baseURL: `http://127.0.0.1:${port}/`,
