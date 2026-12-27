@@ -1,7 +1,7 @@
 // The page's side of the service worker: register it, say whether this version is saved for no
 // signal, ask for a newer version, and notice when one has taken over.
 
-export function registerOffline(version: string, onChange: () => void) {
+export function registerOffline(onChange: () => void) {
   const worker = import.meta.env.PROD ? navigator.serviceWorker : undefined;
   if (!worker) return { newVersionWaiting: () => false, check: () => {}, isReady: async () => false };
 
@@ -13,26 +13,33 @@ export function registerOffline(version: string, onChange: () => void) {
     onChange();
   });
   let registration: ServiceWorkerRegistration | undefined;
+  /** Whether the worker in charge has all its files; 'fill' has it fetch any the phone emptied. */
+  const ask = async (question: 'whole' | 'fill'): Promise<boolean> => {
+    const active = (await worker.getRegistration())?.active;
+    if (!active) return false;
+    return new Promise((resolve) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = ({ data }) => resolve(data === true);
+      active.postMessage(question, [port2]);
+    });
+  };
+  const refill = () => { void ask('fill').then(onChange); };
   const register = () => worker.register('./sw.js', { updateViaCache: 'none' }).then((made) => {
     registration = made;
     return made.update();
   }).catch(() => { /* no signal, so not "ready" yet */ });
-  /** Asks for a newer version, or again for the first one if its download failed. */
+  /** Asks for a newer version, and again for any of this one that is not saved. */
   const check = () => {
-    if (registration?.active) registration.update().catch(() => { /* the saved version stays */ });
-    else void register();
+    if (!registration?.active) {
+      void register();
+      return;
+    }
+    registration.update().catch(() => { /* the saved version stays */ });
+    refill();
   };
   void register();
-  void worker.ready.then(onChange);
+  void worker.ready.then(refill);
   window.addEventListener('online', check);
 
-  /** Whether a reopening with no signal would work: the phone may have emptied the cache since. */
-  const isReady = async () => {
-    const active = registration?.active ?? (await worker.getRegistration())?.active;
-    if (!active) return false;
-    if (replaced) return true; // a newer version is in only once all of it is saved
-    const name = `trail-light ${new URL('./', location.href).href} ${version}`;
-    return await caches.has(name) && !!await (await caches.open(name)).match('./');
-  };
-  return { newVersionWaiting: () => replaced, check, isReady };
+  return { newVersionWaiting: () => replaced, check, isReady: () => ask('whole') };
 }

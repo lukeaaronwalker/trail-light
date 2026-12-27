@@ -1,7 +1,7 @@
 // The service worker: keeps one whole version of the app on the phone and serves only that, so it
 // opens with no signal and a half-downloaded version never replaces a working one. It caches
 // nothing it meets along the way; the build writes the list of files. A cache the phone has emptied
-// is filled again by the same checked download.
+// is filled again, when the page asks, by the same checked download.
 
 import { fetchVersion } from './fetchVersion';
 
@@ -9,13 +9,15 @@ declare const __BUILD__: { version: string; files: string[] };
 
 // The DOM's types don't cover a worker's global scope, so the few things used are named here.
 interface Waited extends Event { waitUntil(done: Promise<unknown>): void }
-interface Fetched extends Waited { request: Request; respondWith(response: Promise<Response>): void }
+interface Fetched extends Event { request: Request; respondWith(response: Promise<Response>): void }
+interface Asked extends Waited { data: unknown; ports: MessagePort[] }
 const scope = self as unknown as {
   registration: { scope: string };
   clients: { claim(): Promise<void> };
   skipWaiting(): Promise<void>;
   addEventListener(type: 'install' | 'activate', listener: (event: Waited) => void): void;
   addEventListener(type: 'fetch', listener: (event: Fetched) => void): void;
+  addEventListener(type: 'message', listener: (event: Asked) => void): void;
 };
 
 const { version, files } = __BUILD__;
@@ -49,19 +51,32 @@ scope.addEventListener('activate', (event) => {
   })());
 });
 
-let refilling: Promise<void> | null = null;
-
 scope.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || !request.url.startsWith(scope.registration.scope)) return;
-  const wanted = request.mode === 'navigate' ? './' : request.url;
-  const listed = files.some((file) => new URL(file, scope.registration.scope).href === new URL(wanted, scope.registration.scope).href);
-  const saved = caches.open(name).then((cache) => cache.match(wanted, { ignoreSearch: true, ignoreVary: true }));
-  event.respondWith(saved.then((found) => found ?? fetch(request)));
-  // One of the version's own files is missing, so the phone has emptied the cache.
-  event.waitUntil(saved.then(async (found) => {
-    if (found || !listed) return;
-    refilling ??= fill().finally(() => { refilling = null; });
-    await refilling.catch(() => { /* the server has moved on, or there is no signal */ });
-  }));
+  event.respondWith((async () => {
+    const cache = await caches.open(name);
+    const saved = await cache.match(request.mode === 'navigate' ? './' : request, { ignoreSearch: true, ignoreVary: true });
+    return saved ?? fetch(request);
+  })());
+});
+
+async function isComplete(): Promise<boolean> {
+  if (!(await caches.has(name))) return false;
+  const cache = await caches.open(name);
+  const found = await Promise.all(files.map((file) => cache.match(file, { ignoreVary: true })));
+  return found.every(Boolean);
+}
+
+// The page asks whether this version is all saved, and can ask for what the phone has emptied.
+let filling: Promise<void> | null = null;
+
+scope.addEventListener('message', (event) => {
+  event.waitUntil((async () => {
+    if (event.data === 'fill' && !(await isComplete())) {
+      filling ??= fill().finally(() => { filling = null; });
+      await filling.catch(() => { /* no signal, or the server has moved on: asked again on return */ });
+    }
+    event.ports[0]?.postMessage(await isComplete());
+  })());
 });

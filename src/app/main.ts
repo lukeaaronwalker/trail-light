@@ -198,7 +198,7 @@ window.addEventListener('pageshow', (event) => {
 });
 systemDark.addEventListener('change', applyTheme);
 
-const offline = registerOffline(version, () => void checkOffline());
+const offline = registerOffline(() => void checkOffline());
 
 try {
   const kept = JSON.parse(sessionStorage.getItem(RESUME_KEY) ?? 'null');
