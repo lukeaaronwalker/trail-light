@@ -182,8 +182,12 @@ describe('the planner', () => {
   test('names the place, the fix’s age, the moon’s times and the day’s rows', () => {
     const { day } = plannerParts(fix, '2026-10-20', now);
     const text = day!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-    for (const words of ['At your location, 36.100° N, 112.100° W', 'GPS fix just now', 'Up 2:55 PM to 1:53 AM',
+    for (const words of ['At your location, 36.100° N, 112.100° W', 'GPS fix just now', 'Up 2:55 PM to 1:53 AM Wed',
       'Dark without moon', 'Full dark ends / starts astronomical']) expect(text).toContain(words);
+  });
+  test('counts a few seconds of moonlight as none', () => {
+    const { day } = plannerParts({ ...fix, ...yosemite }, '2027-04-05', now);
+    expect(day).toContain('<h2>No moonlight Mon night</h2>');
   });
   test('labels a day with its moonlight', () => {
     expect(dayLabel(skyDay(canyon, '2026-10-20').night)).toMatch(/^Tue, Oct 20\. 7h 4\dm of moonlight, 7\d% lit$/);

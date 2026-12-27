@@ -1,5 +1,6 @@
-// The planner: a month of small dials and the chosen day's figures. A date's sun is its own morning and
-// evening; its moon is that of the night that begins that evening, the one spent there. Nothing is pending: the month is calculated when it is asked for.
+// The planner: a month of small dials and the chosen day's figures. A date's sun is its own morning
+// and evening; its moon is that of the night that begins that evening, the one spent there. Nothing
+// is pending: the month is calculated when it is asked for.
 
 import { assertDate, LAST_DATE } from '../civilTime';
 import { isEntered, type Spot } from '../location';
@@ -10,7 +11,7 @@ import { smallDial } from './dial';
 import { chevron, downArrow } from './icons';
 import { daytimeTable } from './table';
 import {
-  dateText, degreesText, lengthText, moonTotal, percentLit, timeText, totalMs, weekday, zoneFor,
+  dateText, degreesText, lengthText, moonlightText, moonTotal, percentLit, timeText, totalMs, weekday, zoneFor,
 } from './words';
 
 export function isPlannable(date: string): boolean {
@@ -57,7 +58,7 @@ ${bar([`<div class="arrows">${arrow(-1, 'Previous month')}${arrow(1, 'Next month
 /** With the clock outside the years the sky covers there is no month to show or choose. */
 export function wrongClockFrame(): string {
   return `<div class="screen planner">
-<h1 class="unseen" tabindex="-1">Planner</h1>
+${header('<h1 class="unseen" tabindex="-1">Planner</h1>')}
 <p class="message">${OUT_OF_RANGE}</p>
 ${bar([toToday])}
 </div>`;
@@ -68,8 +69,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** '2026-10-20' in words for a day's button: 'Tue, Oct 20. 7h 41m of moonlight, 74% lit' */
 export function dayLabel(night: Night): string {
   const day = dateText(night.date, { weekday: 'short', month: 'short', day: 'numeric' });
-  const length = lengthText(totalMs(night.moonlit));
-  return `${day}. ${length === 'none' ? 'No' : `${length} of`} moonlight, ${percentLit(night)}`;
+  return `${day}. ${moonlightText(night)}, ${percentLit(night)}`;
 }
 
 function grid(timeZone: string, days: SkyDay[]): string {
@@ -108,7 +108,7 @@ function dayDetail(spot: Spot, day: SkyDay, now: number): string {
     + `<p>${factsHtml(fixFacts(spot, now, zone))}</p></div>`
     + daytimeTable(day, (at) => timeText(at, timeZone, zone, date))
     + moonRow({
-      night, spot, zone, when, heading: moonTotal(night, when),
+      night, spot, zone, when, date, heading: moonTotal(night, when),
       more: night.dark.length ? [`Dark without moon: ${lengthText(moonless)}`] : [],
     });
 }

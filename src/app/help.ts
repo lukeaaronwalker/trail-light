@@ -7,7 +7,7 @@ import { chevron } from './icons';
 const SECTIONS: [title: string, ...paragraphs: string[]][] = [
   ['Reading the dial',
     'One turn is 24 hours, with noon at the top and midnight at the bottom.',
-    'Outer ring: day, twilight and night. On Today the hand is now, and the brightest part is the daylight left.',
+    'Outer ring: day, twilight and night. On Today the hand is now, and the bright yellow part is the daylight left.',
     'Inner arc: moonlight between last and first light, thicker when the moon is fuller.'],
   ['A day in the planner',
     'Morning and evening are both on the date you choose. Daylight is the time between them, for sunrise to sunset and for each stage of twilight.',

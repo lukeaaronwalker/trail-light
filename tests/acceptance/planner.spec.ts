@@ -24,7 +24,7 @@ test('AC-17: the planner opens on today, chosen and marked, with its figures bel
   await openPlanner(page);
   await shows(page, 'October 2026', 'Tue, Oct 20', 'At your location, 36.100° N, 112.100° W',
     'MST, UTC−7 · GPS fix just now', '7h 41m of moonlight Tue night', 'Waxing gibbous, 74% lit',
-    'Up 2:55 PM to 1:53 AM', 'Dark without moon: 4h 22m');
+    'Up 2:55 PM to 1:53 AM Wed', 'Dark without moon: 4h 22m');
   // 004 AC-2: story 001 AC-1's times for the date itself, not the next morning's.
   await row(page, 'Morning Evening Daylight',
     'Sunrise / sunset 6:40 AM 5:46 PM 11h 6m', 'First / last light civil 6:14 AM 6:12 PM 11h 58m',
@@ -184,7 +184,8 @@ test('AC-19: Kotzebue in March', async ({ open }) => { // AC-19
   const page = await open({ spot: kotzebue, at: '2026-03-21T12:00:00-08:00' });
   await openPlanner(page);
   await shows(page, 'Sat, Mar 21', '7h 6m of moonlight Sat night', '15% lit', 'Dark without moon: 2h 37m',
-    'Up until 4:23 AM, then from 7:00 AM', '10:05 PM');
+    'Up until 4:23 AM Sun, then from 7:00 AM Sun');
+  await row(page, 'First / last light civil 7:52 AM 10:05 PM 14h 13m');
 });
 
 test('a new fix in the planner recalculates for the new place and keeps the chosen date', async ({ open }) => {

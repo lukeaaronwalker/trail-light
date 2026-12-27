@@ -58,7 +58,7 @@ small { font-size: 14px; font-weight: 500; color: var(--sub); }
 .button.filled:disabled { background: none; color: var(--sub); border-color: var(--line); }
 .button[aria-disabled='true'] { cursor: default; }
 .sliders { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-header { display: flex; justify-content: space-between; align-items: flex-start; }
+header { display: flex; justify-content: flex-end; align-items: flex-start; }
 header .button { min-height: 44px; }
 .question { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .target { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
@@ -81,7 +81,7 @@ header .button { min-height: 44px; }
 
 /* Today */
 .today { justify-content: space-between; gap: 6px; }
-.location { display: flex; min-width: 0; gap: 6px; text-align: left; font-size: 15px; font-weight: 600; color: var(--sub); min-height: 44px; align-items: flex-start; padding-top: 3px; }
+.location { display: flex; min-width: 0; margin-right: auto; gap: 6px; text-align: left; font-size: 15px; font-weight: 600; color: var(--sub); min-height: 44px; align-items: flex-start; padding-top: 3px; }
 .location .facts { display: block; font-size: 14px; }
 .location strong { color: var(--ink); }
 .fact { display: inline-block; }

@@ -32,12 +32,15 @@ export function fixFacts(spot: Spot, now: number, zone: Zone | null): Fact[] {
   ];
 }
 
-/** A night's moon. `when` names the night in a sentence: 'tonight', 'Tue night'. */
+/**
+ * A night's moon. `when` names the night in a sentence: 'tonight', 'Tue night'. `date` is the one the
+ * screen is about, if it names one; a time on another then says its weekday.
+ */
 export function moonRow(
-  { night, spot, zone, heading, when, more = [] }:
-  { night: Night; spot: Spot; zone: Zone; heading: string; when: string; more?: string[] },
+  { night, spot, zone, heading, when, date, more = [] }:
+  { night: Night; spot: Spot; zone: Zone; heading: string; when: string; date?: string; more?: string[] },
 ): string {
-  const lines = [phaseText(night), moonUpText(night, spot.timeZone, zone, when), ...more];
+  const lines = [phaseText(night), moonUpText(night, spot.timeZone, zone, when, date), ...more];
   return `<div class="moon-row">${moonDisk(night, spot.latitude)}<div><h2>${heading}</h2>`
     + `${lines.map((line) => `<p>${line}</p>`).join('')}</div></div>`;
 }

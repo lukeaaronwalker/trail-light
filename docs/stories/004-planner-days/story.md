@@ -27,7 +27,7 @@ and its table reads:
 | Full dark ends / starts, astronomical | 5:14 AM | 7:11 PM | 13h 57m |
 
 Below it is the night that begins that evening, laid out as on Today: `7h 41m of moonlight Tue night`, `Waxing gibbous, 74%
-lit`, `Up 2:55 PM to 1:53 AM`, `Dark without moon: 4h 22m`. Today's dial and table are unchanged.
+lit`, `Up 2:55 PM to 1:53 AM Wed`, `Dark without moon: 4h 22m`. Today's dial and table are unchanged.
 
 **AC-3 Extremes.**
 
@@ -60,6 +60,7 @@ button goes back to where it was opened from, the planner with its month and day
   midnight to the next.
 - Three figures and a zone's name don't fit side by side on a phone, so on the two days round a clock change the zone goes under
   the time.
+- Under 30 seconds of moonlight is `No moonlight`.
 - If a new version reloads the app while Help is open, it reopens on the screen Help was opened from.
 
 ## Data contract
@@ -73,3 +74,5 @@ one after. A civil day won't do: Fairbanks's sunset at 00:46 belongs to the even
   shared blocks rather than separate pages.
 - 2026-12-27, Claude: the name `Planner`; the moon stays with the night that begins that evening, since that is the night
   camped, and says so; Help is a screen like the others, not a dialog.
+- 2026-12-27, Claude, after review: the page is titled with one date, so the planner's moon times say the weekday when they are
+  on another, as 002 AC-6 has it for the table. The planner keeps its `Help` when the phone's clock is wrong.

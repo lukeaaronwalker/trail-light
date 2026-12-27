@@ -125,6 +125,7 @@ test("003 AC-15: with the clock outside the covered years the planner's bar has 
   const page = await open({ at: '2100-03-01T12:00:00Z' });
   await plannerButton(page).click();
   await expect(backToToday(page)).toBeVisible();
+  await expect(helpButton(page)).toBeVisible(); // 004 AC-4
   await expect(arrow(page, 'previous')).toBeHidden();
   await expect(arrow(page, 'next')).toBeHidden();
   const { width, height } = page.viewportSize()!;

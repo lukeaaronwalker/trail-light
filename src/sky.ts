@@ -1,6 +1,7 @@
-// What the sun and moon do at a place: by civil day, by daytime (solar midnight to solar midnight), by
-// night (solar noon to solar noon) and right now. Pure functions of their arguments: no clock, no network, no device zone. Times are for a flat
-// sea-level horizon; terrain and cloud are not considered.
+// What the sun and moon do at a place: by civil day, by daytime (solar midnight to solar midnight),
+// by night (solar noon to solar noon) and right now. Pure functions of their arguments: no clock, no
+// network, no device zone. Times are for a flat sea-level horizon; terrain and cloud are not
+// considered.
 
 import {
   greenwichSiderealTime, moonEvents, moonIllumination, searchMoonPhases, sunEvents,
