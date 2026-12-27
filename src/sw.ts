@@ -26,7 +26,10 @@ const name = prefix + version;
 
 /** Downloads this version, past the browser's own cache, and keeps it only if all of it is right. */
 async function fill(): Promise<void> {
-  const got = await fetchVersion(files, version, (file) => fetch(new Request(file, { cache: 'reload' })));
+  // A download left hanging by a dying signal would hold up every later try, so it is given up. The
+  // limit is long because a slow connection that is still moving must be let finish.
+  const got = await fetchVersion(files, version, (file) =>
+    fetch(new Request(file, { cache: 'reload', signal: AbortSignal.timeout(120_000) })));
   const cache = await caches.open(name);
   for (const [file, response] of got) await cache.put(file, response);
 }

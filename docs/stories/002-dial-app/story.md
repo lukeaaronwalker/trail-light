@@ -1,5 +1,5 @@
 # 002 Dial app
-Status: building
+Status: done
 Mode: deliver   Size: story   Needs plan: yes
 
 ## Why
