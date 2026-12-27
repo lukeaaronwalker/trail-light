@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stops private data before it leaves the machine: once pushed to a public repository it is public.
+# `npm install` turns this on.
+while read -r _ commit _ _; do
+  case "$commit" in
+    *[!0]*) node "$(git rev-parse --show-toplevel)/scripts/checkPrivate.ts" "$commit" || exit 1 ;;
+  esac
+done
