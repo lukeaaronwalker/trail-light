@@ -40,18 +40,19 @@ small { font-size: 14px; font-weight: 500; color: var(--sub); }
 
 .screen {
   max-width: 430px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 12px) max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 14px) max(20px, env(safe-area-inset-left));
+  /* A notch or home bar already leaves the room a margin would. */
+  padding: max(env(safe-area-inset-top) + 2px, 12px) max(20px, env(safe-area-inset-right)) max(env(safe-area-inset-bottom), 14px) max(20px, env(safe-area-inset-left));
 }
 .message { align-self: center; font-size: 19px; font-weight: 700; text-align: center; }
 
 /* Today */
-.today { justify-content: space-between; gap: 8px; }
+.today { justify-content: space-between; gap: 6px; }
 .today header, .locate header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .location { display: flex; gap: 6px; text-align: left; font-size: 15px; font-weight: 600; color: var(--sub); min-height: 44px; align-items: flex-start; padding-top: 3px; }
 .location .facts { display: block; font-size: 14px; }
 .location strong { color: var(--ink); }
 .fact { display: inline-block; }
-.fact.old { background: var(--old); color: var(--old-text); border-radius: 4px; padding: 0 5px; font-weight: 700; }
+.fact .old { background: var(--old); color: var(--old-text); border-radius: 4px; padding: 0 5px; font-weight: 700; display: inline-block; }
 .pin { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .settings-button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; margin-right: -8px; }
 .settings-button svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }

@@ -42,8 +42,11 @@ export function afterRequest(current: Fix | null, found: Located): { fix: Fix | 
 interface Fact { html: string; look?: string }
 
 /** Facts that a narrow line may part, though none is parted within unless it is too long alone. */
-export const factsHtml = (facts: Fact[]): string => facts.map(({ html, look }, i) =>
-  `<span class="fact${look ? ` ${look}` : ''}">${html}</span>${i < facts.length - 1 ? ' ·' : ''}`).join(' ');
+export const factsHtml = (facts: Fact[]): string => facts.map(({ html, look }, i) => {
+  const body = look ? `<span class="${look}">${html}</span>` : html;
+  // The separator stays with the fact before it, so no line starts with one.
+  return `<span class="fact">${body}${i < facts.length - 1 ? ' ·' : ''}</span>`;
+}).join(' ');
 
 /** The zone, where there is one to name, and how old the fix is. */
 export function fixFacts(fix: Fix, now: number, zone: Zone | null): Fact[] {
