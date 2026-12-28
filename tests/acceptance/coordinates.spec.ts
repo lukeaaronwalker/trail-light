@@ -105,8 +105,8 @@ async function under(page: Page, message: string, field: 'coordinates' | 'zone')
 
 for (const [typed, message] of REFUSED) {
   test(`003 AC-7: ${JSON.stringify(typed)} is refused`, async ({ open }) => { // 003 AC-7
-    const page = await open({ at: AC1 });
-    await form(page);
+    const page = await open({ at: AC1, saved: false, gps: unavailable });
+    await enterCoordinates(page).click();
     await coordinatesField(page).fill(typed);
     await chooseZone(page, 'Arizona');
     await expect(page.getByText(/Reads as/)).toBeHidden();
@@ -130,8 +130,8 @@ for (const [typed, message] of REFUSED) {
 }
 
 test('003 AC-7: with both fields wrong each says why and focus goes to the coordinates', async ({ open }) => { // 003 AC-7
-  const page = await open({ at: AC1 });
-  await form(page);
+  const page = await open({ at: AC1, saved: false, gps: unavailable });
+  await enterCoordinates(page).click();
   await showThisPlace(page).click();
   await under(page, SHAPE, 'coordinates');
   await under(page, NO_ZONE, 'zone');
@@ -141,12 +141,12 @@ test('003 AC-7: with both fields wrong each says why and focus goes to the coord
   await expect(page.getByText(NO_ZONE)).toBeVisible();
 });
 
-const COMMON = ['This phone: Chicago, UTC−5', 'Eastern, UTC−4', 'Central, UTC−5', 'Mountain, UTC−6', 'Arizona, UTC−7',
-  'Pacific, UTC−7', 'Alaska, UTC−8', 'Hawaii, UTC−10'];
+const COMMON = ['This phone: Chicago, UTC−5', 'Hawaii, UTC−10', 'Alaska, UTC−8', 'Arizona, UTC−7', 'Pacific, UTC−7',
+  'Mountain, UTC−6', 'Central, UTC−5', 'Eastern, UTC−4'];
 
 test('003 AC-8: the zones in order, each with its offset now, and none chosen at first', async ({ open }) => { // 003 AC-8
-  const page = await open(chicago);
-  await form(page);
+  const page = await open({ ...chicago, saved: false, gps: unavailable });
+  await enterCoordinates(page).click();
   const chosen = await zoneList(page).evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.text ?? '');
   expect(chosen).not.toContain('UTC');
   // A placeholder for "nothing chosen" carries no offset.
@@ -159,8 +159,8 @@ test('003 AC-8: the zones in order, each with its offset now, and none chosen at
 });
 
 test('003 AC-8: submitting without a zone asks for one', async ({ open }) => { // 003 AC-8
-  const page = await open(chicago);
-  await form(page);
+  const page = await open({ ...chicago, saved: false, gps: unavailable });
+  await enterCoordinates(page).click();
   await coordinatesField(page).fill('36.1, -112.1');
   await showThisPlace(page).click();
   await under(page, NO_ZONE, 'zone');
@@ -181,7 +181,9 @@ test('003 AC-8: a zone that cannot fit the longitude is refused until either fie
   await expect(zoneList(page)).toBeFocused();
   await coordinatesField(page).fill('36.1, 112.2');
   await expect(page.getByText(MISFIT)).toBeHidden();
+  // Editing to a place the zone can't belong to unchooses it, so it is picked again.
   await coordinatesField(page).fill('36.1, 112.1');
+  await chooseZone(page, 'Arizona');
   await showThisPlace(page).click();
   await expect(page.getByText(MISFIT)).toBeVisible();
   await chooseZone(page, 'Pacific');
@@ -304,4 +306,37 @@ test('003: Cancel goes back to where the form was opened from, changing nothing'
   await settingsButton(first).click();
   await backToToday(first).click();
   expect((await screenText(first))).not.toContain('Time zone there');
+});
+
+test('the zone changes on its own, keeps the GPS fix, and outlasts the next one', async ({ open }) => {
+  const page = await open({ at: AC1 });
+  await form(page);
+  await chooseZone(page, 'Pacific');
+  await showThisPlace(page).click();
+  await shows(page, '36.100° N, 112.100° W', 'PDT, UTC−7', 'GPS fix just now');
+  await lacks(page, 'Entered by hand');
+  await updateGps(page).click();
+  await shows(page, 'PDT, UTC−7');
+  await form(page);
+  await chooseZone(page, 'This phone: Phoenix');
+  await showThisPlace(page).click();
+  await shows(page, 'MST, UTC−7');
+});
+
+test('typing a new place keeps the zone unless it cannot belong there', async ({ open }) => {
+  const page = await open({ at: AC1 });
+  await form(page);
+  await coordinatesField(page).fill('37.75, -119.6');
+  expect(await chosenZone(page)).toBe(`This phone: Phoenix, UTC−7`);
+  await coordinatesField(page).fill('-44.7, 167.9');
+  expect(await chosenZone(page)).toContain('Choose');
+  await coordinatesField(page).fill('37.75, -119.6');
+  expect(await chosenZone(page)).toBe(`This phone: Phoenix, UTC−7`);
+});
+
+test("a GPS fix the picked zone cannot belong to takes the phone's", async ({ open }) => {
+  const page = await open({ at: AC1 });
+  await enterPlace(page, '78.2, 15.6', 'Arctic/Longyearbyen');
+  await updateGps(page).click();
+  await shows(page, '36.100° N, 112.100° W', 'MST, UTC−7');
 });

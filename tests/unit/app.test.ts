@@ -80,6 +80,24 @@ describe('the dial', () => {
   });
 });
 
+describe('the moon arc', () => {
+  const night = skyDay(canyon, '2026-11-01').night; // a waning moon, still up at dawn
+
+  test('runs past dawn to moonset, though the moonlight it counts stops at dawn', () => {
+    const [drawn] = night.moonArc;
+    const [counted] = night.moonlit;
+    expect(drawn!.start).toEqual(counted!.start);
+    expect(drawn!.end.getTime()).toBeGreaterThan(night.dark[0]!.end.getTime());
+    const [set] = night.moon.state === 'crosses' ? night.moon.sets.filter((at) => at > counted!.end) : [];
+    if (set) expect(drawn!.end).toEqual(set);
+  });
+
+  test('ends with the moonlight where the moon sets in the dark', () => {
+    const early = skyDay(canyon, '2026-10-20').night;
+    expect(early.moonArc).toEqual(early.moonlit);
+  });
+});
+
 describe('the moon row', () => {
   const heading = (at: Place, iso: string) => {
     const { night } = sky(at, iso);
@@ -152,8 +170,8 @@ describe('Today', () => {
     const { night } = skyDay(canyon, '2026-11-01');
     expect(moonUpText(night, canyon.timeZone, zoneFor(canyon.timeZone, night), 'tonight')).toMatch(/^Up from 12:\d\d AM$/);
   });
-  test('draws the thinnest moon 6 units wide and the fullest 14', () => {
-    expect([moonWidth(0), moonWidth(1)]).toEqual([6, 14]);
+  test('draws the thinnest moon 6.3 units wide and the fullest 14.3', () => {
+    expect([moonWidth(0), moonWidth(1)]).toEqual([6.3, 14.3]);
   });
   test('says there is no sunrise in polar night', () => {
     const now = '2026-12-21T12:00:00-09:00';

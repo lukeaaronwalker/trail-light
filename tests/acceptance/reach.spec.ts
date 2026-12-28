@@ -238,7 +238,8 @@ for (const [width, height] of SIZES) {
 }
 
 test('003 AC-16: the bar stays whole after the form refuses and takes focus', async ({ open }) => { // 003 AC-16
-  const page = await on(open, 'form', 'Right', { viewport: { width: 320, height: 568 } });
+  const page = await open({ at: AC1, saved: false, viewport: { width: 320, height: 568 } });
+  await enterCoordinates(page).click();
   await showThisPlace(page).click();
   await shows(page, 'Choose the time zone there.');
   await expect(coordinatesField(page)).toBeFocused();

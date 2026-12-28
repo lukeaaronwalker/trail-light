@@ -6,6 +6,8 @@ import { assertPlace } from './civilTime';
 import type { Place } from './sky';
 
 const KEY = 'trail-light.fix';
+// A zone picked by hand, which outlasts the place it was picked for. None: a fix takes the phone's.
+const ZONE_KEY = 'trail-light.zone';
 
 // GPS is the only source without a signal, hence high accuracy. Sunrise moves about a minute per
 // 20 km, so a fix 10 minutes old is still right.
@@ -35,6 +37,21 @@ export function saveSpot(storage: Pick<Storage, 'setItem'>, spot: Spot): boolean
   }
 }
 
+export function savedZone(storage: Pick<Storage, 'getItem'>): string | null {
+  try {
+    return storage.getItem(ZONE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where storage refuses, the pick lasts only as long as the place on screen. */
+export function keepZone(storage: Pick<Storage, 'setItem'>, zone: string | null): void {
+  try {
+    storage.setItem(ZONE_KEY, zone ?? '');
+  } catch { /* nothing to keep it in */ }
+}
+
 export function savedFix(storage: Pick<Storage, 'getItem'>): Spot | null {
   try {
     const stored = JSON.parse(storage.getItem(KEY) ?? 'null');
@@ -57,7 +74,7 @@ export function savedFix(storage: Pick<Storage, 'getItem'>): Spot | null {
 export function locate(phone: {
   geolocation: Pick<Geolocation, 'getCurrentPosition'>;
   storage: Pick<Storage, 'getItem' | 'setItem'>;
-  timeZone: () => string; // read when the fix arrives
+  timeZone: (longitude: number) => string; // read when the fix arrives
   signal?: AbortSignal; // aborted, the request never answers and saves nothing
 }): Promise<Located> {
   return new Promise((resolve) => {
@@ -74,7 +91,7 @@ export function locate(phone: {
           fix = {
             latitude: coords.latitude,
             longitude: coords.longitude,
-            timeZone: phone.timeZone(),
+            timeZone: phone.timeZone(coords.longitude),
             accuracyM: coords.accuracy,
             fixedAt: new Date(timestamp),
           };

@@ -55,10 +55,10 @@ export function daylightLeft(
   return arcOf(dialAngle(timeZone, night), now, end);
 }
 
-/** The night's moonlit stretches, parted at `now` into what has passed and what is to come. */
+/** The night's moon stretches, parted at `now` into what has passed and what is to come. */
 export function moonArcs(timeZone: string, night: Night, now: number): (Arc & { passed: boolean })[] {
   const angle = dialAngle(timeZone, night);
-  return night.moonlit.flatMap(({ start, end }) => {
+  return night.moonArc.flatMap(({ start, end }) => {
     const from = start.getTime();
     const to = end.getTime();
     const split = Math.min(Math.max(now, from), to);
@@ -133,8 +133,8 @@ export function rimTimes(timeZone: string, night: Night, focus: Level): { angle:
   return rim.filter((label) => label !== undefined);
 }
 
-/** How wide the moonlight arc is, in the 350 box: 6 keeps a thin moon 5 px wide on a narrow phone. */
-export const moonWidth = (illuminated: number): number => 6 + 8 * illuminated;
+/** How wide the moonlight arc is, in the 350 box: 6.3 keeps a thin moon 5 px wide on a narrow phone. */
+export const moonWidth = (illuminated: number): number => 6.3 + 8 * illuminated;
 
 export function dial(
   timeZone: string, night: Night, sun: { isUp: boolean; until: Date | null }, now: number, zone: Zone,
@@ -200,7 +200,7 @@ export function smallDial(timeZone: string, { daytime, night }: SkyDay): string 
     const shade = layer.shade === 'day' ? 'left' : layer.shade === 'dark' ? 'dark' : 'nautical';
     return stroke(23, 20, 4, layer, `ring-${shade}`);
   });
-  for (const { start, end } of night.moonlit) {
+  for (const { start, end } of night.moonArc) {
     const arc = arcOf(angle, start.getTime(), end.getTime());
     parts.push(stroke(23, 14.5, 2 + 3 * night.phase.illuminated, arc, 'moon-small'));
   }

@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { readCoordinates, readPlace, zoneMisfit } from '../../src/app/coordinates';
-import { elsewhere, zoneAfterEdit } from '../../src/app/enterScreen';
+import { zoneAfterEdit, zoneChoices } from '../../src/app/enterScreen';
 
 const now = Date.parse('2026-10-20T17:00:00-07:00');
 
@@ -54,22 +54,28 @@ describe('look-alike marks and run-together numbers', () => {
   });
 });
 
-describe('a reopened form and its zone', () => {
-  const kept = '44.27, -71.303';
+describe('the zone while coordinates are edited', () => {
+  const chicago = 'America/Chicago';
 
-  test('knows the same place written differently, and says nothing of half-typed text', () => {
-    expect(elsewhere(kept, 'N 44.270 W 71.303')).toBe(false);
-    expect(elsewhere(kept, '36.1, -112.1')).toBe(true);
-    expect(elsewhere(kept, '36.1')).toBeNull();
-    expect(elsewhere('', '36.1, -112.1')).toBeNull(); // an empty form had nothing prefilled
+  test('stays for a place it can belong to', () => {
+    expect(zoneAfterEdit(-112.1, chicago, '', now)).toEqual({ zone: chicago, dropped: '' });
   });
 
-  test('unchooses it on moving away, keeps a later pick, and restores it on coming back', () => {
-    const zone = 'America/New_York';
-    expect(zoneAfterEdit(false, false, zone, zone)).toBe(zone);
-    expect(zoneAfterEdit(false, true, zone, zone)).toBe('');
-    expect(zoneAfterEdit(true, true, 'America/Phoenix', zone)).toBe('America/Phoenix');
-    expect(zoneAfterEdit(true, false, '', zone)).toBe(zone);
-    expect(zoneAfterEdit(true, false, 'America/Chicago', zone)).toBe('America/Chicago');
+  test('goes where it cannot belong, and comes back with a place it fits', () => {
+    expect(zoneAfterEdit(15.6, chicago, '', now)).toEqual({ zone: '', dropped: chicago });
+    expect(zoneAfterEdit(-112.1, '', chicago, now)).toEqual({ zone: chicago, dropped: '' });
+  });
+});
+
+describe('the zone list', () => {
+  const offset = (label: string) => Number(label.split('UTC')[1]!.replace('−', '-').replace(':', '.'));
+
+  test("starts with the phone's, then the usual ones and all of them, each west to east", () => {
+    const [phone, ...rest] = zoneChoices(now, 'America/Chicago').map(({ label }) => label);
+    expect(phone).toBe('This phone: Chicago, UTC−5');
+    for (const group of [rest.slice(0, 7), rest.slice(7)]) {
+      expect(group.map(offset)).toEqual(group.map(offset).sort((a, b) => a - b));
+    }
+    expect(rest[0]).toBe('Hawaii, UTC−10');
   });
 });
