@@ -18,7 +18,7 @@ test('004 AC-4: the notes are on Help and on no other screen', async ({ open }) 
   await lacks(page, notes);
   await backToToday(page).click();
   await helpButton(page).click();
-  await shows(page, 'Outer ring: day, twilight and night.', 'Inner arc: moonlight between last and first light, thicker when the moon is fuller.',
+  await shows(page, 'Outer ring: day, twilight and night.', 'Inner arc: the moon, from last light or moonrise to moonset, thicker when fuller. Moonlight figures stop at first light.',
     'A flat, sea-level horizon. Peaks and canyon walls hide the sun sooner. Cloud and trees are not counted.');
   await expect(page.getByRole('heading', { name: 'Help' })).toBeFocused();
 });

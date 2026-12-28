@@ -25,6 +25,8 @@ export interface SkyWindow {
 export interface SkyDay extends SkyWindow { daylight: Interval[]; daytime: SkyWindow; night: Night }
 export interface Night extends SkyWindow {
   dark: Interval[]; moonlit: Interval[];
+  /** `moonlit` for drawing: a stretch that daylight cuts off runs on to moonset, or the next dusk. */
+  moonArc: Interval[];
   phase: { name: PhaseName; illuminated: number }; // 0 to 1
 }
 export type PhaseName =
@@ -145,12 +147,25 @@ function nightOf(place: Place, date: CivilDate): Night {
   const { start, end } = nightBounds(place, date);
   const window = skyWindow(place, date, start.getTime(), end.getTime());
   const dark = gaps(above(window.sun.civil, window), window);
+  const moonlit = overlap(dark, above(window.moon, window));
   return {
     ...window,
     dark,
-    moonlit: overlap(dark, above(window.moon, window)),
+    moonlit,
+    moonArc: moonlit.map((stretch) => toMoonset(place, window.moon, stretch, dark[0]!.start)),
     phase: moonPhase(window),
   };
+}
+
+/**
+ * The stretch run on to the moon's next set, which may lie past the night's window. It stops a day after
+ * `dusk`, where on a 24-hour dial it would start to cover this night again.
+ */
+function toMoonset(place: Place, moon: Crossings, { start, end }: Interval, dusk: Date): Interval {
+  if (moon.state === 'crosses' && moon.sets.some((set) => set.getTime() === end.getTime())) return { start, end };
+  const dayOn = new Date(dusk.getTime() + 24 * HOUR);
+  const set = moonEvents(end, dayOn, observerAt(place)).find((event) => event.kind === 'set');
+  return { start, end: set?.time ?? dayOn };
 }
 
 /** Every crossing within [start, end), for the day and the night alike. */

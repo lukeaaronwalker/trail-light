@@ -12,7 +12,10 @@ coordinates you type in.
 - **GPS** is asked when the app opens and when you tap `Update GPS`, never on returning to it.
   Settings can turn off the first. A request still unanswered when you leave is asked again when you
   come back.
-- **Coordinates:** tap the location at the top of Today. Latitude and longitude in decimal degrees,
+- **Time zone:** tap the location at the top of Today. Leave the coordinates empty to change only the
+  zone. A zone picked by hand stays through new places and GPS fixes until it can't belong there, or you
+  pick the phone's own again.
+- **Coordinates:** on the same screen. Latitude and longitude in decimal degrees,
   degrees and minutes, or degrees, minutes and seconds, with the time zone there. A typed place stays,
   tagged `Entered by hand`, until you tap `Update GPS`.
 - **Planner** shows any date: its morning, its evening, the daylight between them and the moon of the night that follows.

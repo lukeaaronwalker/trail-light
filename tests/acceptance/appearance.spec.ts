@@ -1,6 +1,7 @@
 // Story 002, AC-20 to AC-22: the four appearances, the sun's turn and readability.
 import type { Page } from '@playwright/test';
 import {
+  enterCoordinates,
   AC1, appearance, asks, backToToday, chooseAppearance, day, dial, expect, helpButton, hex, hours, looks, openPlanner, plannerButton,
   pixels, same, settingsButton, shows, test, unavailable, utqiagvik, visible, type Rgb,
   grandCanyon, yosemite, fiordland, group, coordinatesField, locationLine, showThisPlace, type Spot,
@@ -200,11 +201,11 @@ for (const mode of ['Light', 'Dark'] as const) {
   });
 
   test(`003 AC-16: ${mode}: Enter coordinates and its messages are as readable`, async ({ open }) => { // 003 AC-16
-    const page = await open({ at: AC1 });
+    const page = await open({ at: AC1, saved: false });
     await settingsButton(page).click();
     await chooseAppearance(page, mode);
     await backToToday(page).click();
-    await locationLine(page).click();
+    await enterCoordinates(page).click();
     await coordinatesField(page).fill('36.1, -112.1');
     await shows(page, 'Reads as');
     expect.soft(await unreadable(page), 'the form').toEqual([]);
@@ -484,8 +485,8 @@ test('AC-22: at 320 wide nothing is cut off or scrolls sideways', async ({ open 
 });
 
 test('003 AC-16: at 320 wide Enter coordinates is not cut off or scrolled sideways', async ({ open }) => { // 003 AC-16
-  const page = await open({ at: AC1, viewport: { width: 320, height: 568 } });
-  await locationLine(page).click();
+  const page = await open({ at: AC1, saved: false, viewport: { width: 320, height: 568 } });
+  await enterCoordinates(page).click();
   await showThisPlace(page).click();
   await shows(page, 'Choose the time zone there.');
   const bad = [...(await overflow(page)).filter((b) => !/ tall in | scrolls down/.test(b)), ...await offScreen(page, false)];

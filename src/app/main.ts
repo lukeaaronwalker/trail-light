@@ -2,9 +2,10 @@
 // and when to redraw.
 // Each screen is a function from state to HTML; nothing here calculates a sky or words a phrase.
 
-import { isEntered, locate, savedFix, saveSpot, type FixFailure, type Spot } from '../location';
+import { isEntered, keepZone, locate, savedFix, savedZone, saveSpot, type FixFailure, type Spot } from '../location';
 import { themeFor } from './appearance';
 import './app.css';
+import { zoneMisfit } from './coordinates';
 import { coordinatesEdited, enterScreen, submitPlace, zoneEdited } from './enterScreen';
 import { helpScreen } from './help';
 import { locationScreen } from './locationScreen';
@@ -29,6 +30,7 @@ const version = document.querySelector<HTMLMetaElement>('meta[name=version]')?.c
 let spot: Spot | null = savedFix(storage);
 const preferences = loadPreferences(storage);
 const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+let keptZone = savedZone(storage); // picked by hand; null follows the phone
 let screen: Screen = 'home';
 let helpFrom: 'home' | 'planner' = 'home'; // where Help goes back to
 let chosen = ''; // the planner's date
@@ -77,7 +79,7 @@ function render(): void {
     parts = {};
     if (screen === 'settings') app.innerHTML = settingsScreen(preferences, offlineReady, version);
     else if (screen === 'help') app.innerHTML = helpScreen(helpFrom === 'planner' ? 'Planner' : 'Today');
-    else if (screen === 'enter') app.innerHTML = enterScreen(spot, Date.now(), phoneZone());
+    else if (screen === 'enter') app.innerHTML = enterScreen(spot, keptZone, Date.now(), phoneZone());
     else if (screen === 'planner') app.innerHTML = today ? plannerFrame() : wrongClockFrame();
     else if (spot) app.innerHTML = todayFrame();
     else app.innerHTML = locationScreen(finding ? 'finding' : failure ?? 'first', standalone);
@@ -117,6 +119,18 @@ async function checkOffline(): Promise<void> {
   if (screen === 'settings') render();
 }
 
+function pickZone(zone: string | null): void {
+  keptZone = zone;
+  keepZone(storage, zone);
+}
+
+/** The zone for a fix: the one picked by hand, until a fix it can't belong to drops it. */
+function fixZone(longitude: number): string {
+  if (keptZone && !zoneMisfit(longitude, keptZone, Date.now())) return keptZone;
+  if (keptZone) pickZone(null);
+  return phoneZone();
+}
+
 async function findFix(): Promise<void> {
   request?.abort();
   request = new AbortController();
@@ -127,7 +141,7 @@ async function findFix(): Promise<void> {
   const found = await locate({
     geolocation: navigator.geolocation,
     storage,
-    timeZone: phoneZone,
+    timeZone: fixZone,
     signal: request.signal,
   });
   finding = false;
@@ -137,25 +151,32 @@ async function findFix(): Promise<void> {
   render();
 }
 
-/** A typed place takes over at once, so an answer still on its way is dropped. */
-function showEntered(entered: Spot): void {
-  request?.abort();
-  finding = false;
-  failure = null;
-  spot = entered;
-  note = saveSpot(storage, entered) ? null : 'unsaved';
+/**
+ * A typed place takes over at once, so an answer still on its way is dropped. A change of zone alone
+ * leaves it coming, to arrive in the new zone.
+ */
+function showSubmitted({ spot: next, moved }: { spot: Spot; moved: boolean }): void {
+  if (moved) {
+    request?.abort();
+    finding = false;
+    failure = null;
+  }
+  // Picking the phone's own zone means following the phone again.
+  pickZone(next.timeZone === phoneZone() ? null : next.timeZone);
+  spot = next;
+  note = saveSpot(storage, next) ? (finding ? 'finding' : null) : 'unsaved';
   show('home');
 }
 
 app.addEventListener('submit', (event) => {
   event.preventDefault();
-  const entered = submitPlace(event.target as HTMLFormElement, Date.now());
-  if (entered) showEntered(entered);
+  const submitted = submitPlace(event.target as HTMLFormElement, spot, Date.now());
+  if (submitted) showSubmitted(submitted);
 });
 
 app.addEventListener('input', (event) => {
   const { name, form } = event.target as HTMLInputElement;
-  if (name === 'coordinates') coordinatesEdited(form!);
+  if (name === 'coordinates') coordinatesEdited(form!, Date.now());
   else if (name === 'zone') zoneEdited(form!);
 });
 
